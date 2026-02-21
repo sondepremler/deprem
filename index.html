@@ -1,0 +1,3169 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Tek HTML Geçiş (Türkiye + Dünya)</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<style>
+html, body {
+  height:100%;
+  margin:0;
+  font-family:'Segoe UI','Verdana','Arial',sans-serif;
+  background:#f2f2f2;
+  overflow:hidden;
+  color:#111;
+}
+  .mag2  { background:#27ae60; color:#fff; } /* <3.0 GREEN */
+  .mag3  { background:#FF9D00; color:#fff; } /* 3.0–3.9  YELLOW (parlak ama belirgin) */
+  .mag4  { background:#FF7700; color:#fff; } /* 4.0–4.9  LIGHT ORANGE */
+  .mag5  { background:#FF3300; color:#fff; } /* 5.0–5.9  DARK ORANGE */
+  .mag6  { background:#E60000; color:#fff; } /* 6.0–6.9  LIGHT RED */
+  .mag7  { background:#772222; color:#fff; } /* 7.0–7.9  DARK RED */
+  .mag8  { background:#7f0000; color:#fff; } /* 8.0–8.9  BURGUNDY */
+  .mag10 { background:#000000; color:#fff; } /* 9.0+    BLACK */
+  .mag-low { background:#27ae60; color:#fff; }
+  .mag-medium { background:#FF9D00; color:#fff; }
+  .mag-high { background:#FF7700; color:#fff; }
+  .mag-very-high { background:#FF3300; color:#fff; }
+  .eq-magnitude, .mag, .magnitude, .mag-value { font-size: 24px !important; line-height: 1; }
+
+.page{position:fixed; inset:0; opacity:0; transition:opacity 800ms ease-in-out; pointer-events:none;}
+.page.on{opacity:1; pointer-events:auto;}
+
+</style>
+<style>
+.turkiye *{ margin: 0; padding: 0; box-sizing: border-box; }.turkiye{
+    --left-w: 350px;
+    --right-w: 350px;
+
+    --vsplitter-w: 6px;   /* dikey splitter */
+    --hsplitter-h: 6px;   /* yatay splitter */
+
+    --top-h: 40vh;        /* orta üst (boş alan) yüksekliği */
+
+    --afad-left-h: 42vh;   /* sol üst AFAD panel yüksekliği (ayarlanabilir) */
+/* UI typography knobs */
+    --mag-font: 14px;        /* magnitude badge number */
+    --loc-font: 13px;        /* place name */
+    --meta-font: 12px;       /* depth / meta */
+
+  
+  }.turkiye /* SOL | splitter | ORTA | splitter | SAĞ  +  ORTA için 3 satır: üst | splitter | alt */
+  .main-grid{
+    display: grid;
+    grid-template-columns: var(--left-w) var(--vsplitter-w) minmax(0, 1fr) var(--vsplitter-w) var(--right-w);
+    grid-template-rows: var(--top-h) var(--hsplitter-h) var(--mid-h, 25vh) var(--hsplitter-h) 1fr;
+    height: 100vh;
+    width: 100vw;
+    gap: 0;
+    position: relative;
+    background: #f2f2f2;
+  }.turkiye .left-column{ grid-column: 1; grid-row: 1 / 6; }.turkiye .splitter-left{ grid-column: 2; grid-row: 1 / 6; }.turkiye .center-top{ grid-column: 3; grid-row: 1; }.turkiye /* BOŞ ALAN */
+  .splitter-center{ grid-column: 3; grid-row: 2; }.turkiye /* YATAY SPLITTER 1 */
+  .center-middle{ grid-column: 3; grid-row: 3; background: #f2f2f2; overflow: hidden; }.turkiye
+  .splitter-center-2{ grid-column: 3; grid-row: 4; cursor: row-resize; background: #dedede; border-top: 1px solid #c9c9c9; border-bottom: 1px solid #c9c9c9; position: relative; z-index: 300; }.turkiye
+  .splitter-center-2::after { content:""; position:absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); height: 2px; width: 80px; background:#9a9a9a; border-radius: 2px; }.turkiye
+  .splitter-center-2:hover { background: #d4d4d4; }.turkiye
+  .center-bottom{ grid-column: 3; grid-row: 5; }.turkiye /* İstasyonlar */
+
+  .splitter-right{ grid-column: 4; grid-row: 1 / 6; }.turkiye .right-column{ grid-column: 5; grid-row: 1 / 6; }.turkiye /* Map container must always fill its cell; Leaflet needs explicit heights */
+  .center-top{ overflow: hidden; }.turkiye #afad-center-map{ height: 100%; width: 100%; }.turkiye #afad-center-map .leaflet-container{ height: 100% !important; width: 100% !important; background: #fff; }.turkiye /* Splitter (genel) */
+  .splitter{
+    background: #dedede;
+    border-left: 1px solid #c9c9c9;
+    border-right: 1px solid #c9c9c9;
+    position: relative;
+    z-index: 300;
+  }.turkiye .splitter:hover{ background: #d4d4d4; }.turkiye /* Dikey splitter */
+  .splitter.v{ cursor: col-resize; }.turkiye .splitter.v::after{
+    content:"";
+    position:absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    width: 2px;
+    height: 40px;
+    background:#9a9a9a;
+    border-radius: 2px;
+  }.turkiye /* Yatay splitter (sadece orta sütunda) */
+  .splitter.h{
+    cursor: row-resize;
+    border-left: none;
+    border-right: none;
+    border-top: 1px solid #c9c9c9;
+    border-bottom: 1px solid #c9c9c9;
+  }.turkiye .splitter.h::after{
+    content:"";
+    position:absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    height: 2px;
+    width: 80px;
+    background:#9a9a9a;
+    border-radius: 2px;
+  }.turkiye /* Sol - AFAD (SCROLL TAMAMEN KAPALI) */
+  .left-column{
+    background: #f2f2f2;
+    overflow: hidden;      /* scroll yok */
+    border-right: 2px solid #cfcfcf;
+  }.turkiye /* Sol sütun iç yerleşim: AFAD (üst) | splitter | Kandilli (alt) */
+  .left-column{
+    display: grid;
+    grid-template-rows: var(--afad-left-h) var(--hsplitter-h) 1fr;
+  }.turkiye .left-afad, .turkiye .left-kandilli{ overflow: hidden; }.turkiye .left-afad .earthquake-list, .turkiye .left-kandilli .earthquake-list{ overflow: hidden; }.turkiye /* Orta Üst - BOŞ */
+  .center-top{
+    background:#f2f2f2;
+    overflow:hidden;
+  }.turkiye /* Orta Alt - İstasyonlar */
+  .center-bottom{
+    background: #f2f2f2;
+    overflow: auto;
+  }.turkiye .center-middle .earthquake-list::-webkit-scrollbar { width: 6px; } .turkiye .center-middle .earthquake-list::-webkit-scrollbar-track { background: #e0e0e0; } .turkiye .center-middle .earthquake-list::-webkit-scrollbar-thumb { background: #b0b0b0; border-radius: 4px; } .turkiye .center-bottom::-webkit-scrollbar{ width: 8px; }.turkiye .center-bottom::-webkit-scrollbar-track{ background: #e0e0e0; }.turkiye .center-bottom::-webkit-scrollbar-thumb{ background: #b0b0b0; border-radius: 4px; }.turkiye /* Sağ - EMSC */
+  .right-column{
+    background: #f2f2f2;
+    overflow-y: auto;
+    overflow-x: hidden;
+    border-left: 2px solid #cfcfcf;
+  }.turkiye .right-column::-webkit-scrollbar{ width: 8px; }.turkiye .right-column::-webkit-scrollbar-track{ background: #e0e0e0; }.turkiye .right-column::-webkit-scrollbar-thumb{ background: #b0b0b0; border-radius: 4px; }.turkiye /* Başlıklar (sol/sağ liste başlıkları) */
+  .section-header{
+    background: #000;
+    color: #fff;
+    padding: 2px 5px;
+    font-size: 14px;
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    border-bottom: 1px solid #c8c8c8;
+  }.turkiye /* Deprem listesi */
+  .earthquake-list{ padding: 0; }.turkiye .earthquake-item{
+    padding: 2px 4px;
+    border-bottom: 1px solid #d0d0d0;
+    transition: background 0.2s;
+    cursor: pointer;
+    background: #f2f2f2;
+  }.turkiye .earthquake-item:hover{ background: #e6e6e6; }.turkiye .eq-time{ font-size: 11px; color: #666; margin-bottom: 4px; min-height: 14px; }.turkiye .eq-location{ font-size: var(--loc-font); font-weight: 600; margin: 0; color: #111; }.turkiye .eq-details{ display: flex; gap: 15px; font-size: var(--meta-font); }.turkiye /* Yeni estetik: 2 sütunlu (M solda 3 satırı kaplar), .turkiye sağda Yer / Tarih / Derinlik */
+  .eq-grid{
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto auto;
+    column-gap: 6px;
+    row-gap: 1px;
+    align-items: start;
+  }.turkiye .eq-magcell{
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    display: flex;
+    align-items: center;
+  }.turkiye /* M rozetini 2 kat büyüt */
+  .eq-magcell .eq-magnitude{
+    font-size: 2em;  /* 2x */
+  }.turkiye .eq-loc{
+    grid-column: 2;
+    grid-row: 1;
+    font-size: var(--loc-font);
+    font-weight: 600;
+    line-height: 1.15;
+    color: #111;
+    margin: 0;
+  }.turkiye .eq-date{
+    grid-column: 2;
+    grid-row: 2;
+    font-size: var(--meta-font);
+    color: #666;
+    line-height: 1.15;
+    white-space: nowrap;
+  }.turkiye .eq-depthline{
+    grid-column: 2;
+    grid-row: 3;
+    font-size: var(--meta-font);
+    color: #555;
+    line-height: 1.15;
+    white-space: nowrap;
+  }.turkiye /* Eski bloklar artık kullanılmıyor; boşlukları minimize et */
+  .eq-time{ margin: 0; min-height: 0; }.turkiye /* Sol liste: Kandilli/son depremler - tarih+derinlik sağ blok */
+  #afad-list .eq-details{
+    align-items:flex-start;
+  }.turkiye #afad-list .eq-meta-right{
+    margin-left:auto;
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap:2px;
+    min-width: 145px;
+  }.turkiye #afad-list .eq-date{
+    font-size: var(--meta-font);
+    color:#666;
+    line-height:1.15;
+    white-space:nowrap;
+  }.turkiye .eq-magnitude{ font-weight: bold; font-size: var(--mag-font); line-height: 1; padding: 2px 6px; border-radius: 3px; }.turkiye .eq-depth{ color: #555; }.turkiye /* ✅ Magnitude renk skalası */
+  .mag2{ background:#27ae60; color:#fff; }.turkiye /* <3.0 GREEN */
+  .mag3{ background:#FF9D00; color:#fff; }.turkiye /* 3.0–3.9  YELLOW (parlak ama belirgin) */
+  .mag4{ background:#FF7700; color:#fff; }.turkiye /* 4.0–4.9  LIGHT ORANGE */
+  .mag5{ background:#FF3300; color:#fff; }.turkiye /* 5.0–5.9  DARK ORANGE */
+  .mag6{ background:#E60000; color:#fff; }.turkiye /* 6.0–6.9  LIGHT RED */
+  .mag7{ background:#772222; color:#fff; }.turkiye /* 7.0–7.9  DARK RED */
+  .mag8{ background:#7f0000; color:#fff; }.turkiye /* 8.0–8.9  BURGUNDY */
+  .mag10{ background:#000000; color:#fff; }.turkiye /* 9.0+    BLACK */
+
+  /* Geriye dönük uyumluluk (eski sınıflar) */
+  .mag-low{ background:#27ae60; color:#fff; }.turkiye .mag-medium{ background:#FF9D00; color:#fff; }.turkiye .mag-high{ background:#FF7700; color:#fff; }.turkiye .mag-very-high{ background:#FF3300; color:#fff; }.turkiye /* İstasyonlar */
+  .stations-grid{
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+    background: #f2f2f2;
+
+    /* FIX: satır/öğe uzamasını engelle */
+    align-items: start;
+    grid-auto-rows: auto;
+  }.turkiye .station-card{
+    border: 1px solid #d0d0d0;
+    background: #f2f2f2;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    align-self: start;
+  }.turkiye /* İSTASYON BAŞLIKLARI SİYAH KALSIN */
+  .station-title{
+    background: #000;
+    color: #fff;
+    padding: 2px 4px;
+    font-size: 14px;
+    font-weight: bold;
+    text-align: center;
+    border-bottom: 1px solid #111;
+  }.turkiye .station-frame-wrap{
+    overflow: hidden;
+    position: relative;
+    background: #f2f2f2;
+    flex: 0 0 auto;
+  }.turkiye .station-frame-wrap iframe{
+    position: absolute;
+    border: 0;
+    transform-origin: 0 0;
+    will-change: transform;
+  }.turkiye /* Küçük yenile */
+  .refresh-button{
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 10px;
+    height: 10px;
+    line-height: 22px;
+    text-align: center;
+    background: #777;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 120;
+    font-size: 13px;
+    padding: 0;
+  }.turkiye .refresh-button:hover{ background: #555; }.turkiye .refresh-warning{
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 152, 0, 0.95);
+    color: #fff;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    display: none;
+    z-index: 110;
+    white-space: nowrap;
+    pointer-events: none;
+  }.turkiye .refresh-warning.visible{ display: block; }.turkiye .loading{ padding: 20px; text-align: center; color: #555; font-size: 13px; }.turkiye .error{ padding: 20px; text-align: center; color: #c0392b; font-size: 12px; }@media (max-width: 1400px){.turkiye{ --left-w: 300px; --right-w: 300px; }.turkiye .stations-grid{ grid-template-columns: repeat(3, 1fr); }
+  }@media (max-width: 1024px){.turkiye .main-grid{ display: flex; flex-direction: column; overflow-y: auto; }.turkiye .splitter{ display: none; }.turkiye .left-column, .turkiye .right-column, .turkiye .center-top, .turkiye .center-bottom{ height: auto; min-height: 400px; }.turkiye /* mobilde de sol scroll kapalı kalsın */
+    .left-column{ overflow: hidden; }.turkiye .stations-grid{ grid-template-columns: repeat(2, 1fr); }
+  }.turkiye /* Center-top AFAD (iframe'siz) */
+  .center-top{
+    overflow: hidden;
+    background:#f2f2f2;
+  }.turkiye #afad-center{
+    font-family: inherit;
+
+    height: 100%;
+    width: 100%;
+    padding: 1px;
+    display: grid;
+    grid-template-columns: var(--left-w) 1fr;
+    gap: 10px;
+  }.turkiye /* Ortadaki AFAD liste paneli genişliği: sol/sağ listelerle aynı (var(--left-w) = 350px) */
+  #afad-center .afad-list-panel, .turkiye #afad-center .afad-map-panel{
+    background:#f2f2f2;
+    border: 1px solid #c8c8c8;
+    border-radius: 6px;
+    overflow: hidden;
+    position: relative;
+  }.turkiye #afad-center .afad-list-panel{
+    display:flex;
+    flex-direction:column;
+  }.turkiye #afad-center .section-header{
+    border-radius:0;
+  }.turkiye #afad-center .afad-list-panel .earthquake-list{
+    overflow:auto;
+    flex:1;
+  }.turkiye /* Orta AFAD listesi (yalnızca orta panel): yer üstte, .turkiye altta sol M; sağda tarih+derinlik */
+  #afad-center #afad-center-list .earthquake-item{
+    display:flex;
+    flex-direction:column;
+  }.turkiye #afad-center #afad-center-list .eq-location{ font-size: var(--loc-font); font-weight: 600; margin: 0; color: #111; }.turkiye #afad-center #afad-center-list .eq-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap: 10px;
+    font-size: var(--meta-font); /* sol/sağ listelerle aynı */
+  }.turkiye #afad-center #afad-center-list .eq-magnitude{ font-weight: bold; line-height: 1; padding: 2px 6px; border-radius: 3px; }.turkiye #afad-center #afad-center-list .eq-meta{
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap: 2px;
+  }.turkiye #afad-center #afad-center-list .eq-time{ margin: 0; }.turkiye /* Orta AFAD listesinde scrollbar gizle (kaydırma devam eder) */
+  #afad-center #afad-center-list{
+    scrollbar-width: none; /* Firefox */
+  }.turkiye #afad-center #afad-center-list::-webkit-scrollbar{
+    width: 0; height: 0;
+  }.turkiye #afad-center .afad-map-panel{
+    overflow:hidden;
+  }.turkiye #afad-center #afad-center-map{
+    height: 100%;
+    width: 100%;
+  }.turkiye #afad-center .leaflet-container{
+    background:#fff;
+  }.turkiye /* Mobil: liste üstte, .turkiye harita altta */
+  @media (max-width: 980px){
+    #afad-center{
+    font-family: inherit;
+ grid-template-columns: 1fr; grid-template-rows: 42vh 1fr; }
+    #afad-center .afad-list-panel{ grid-row: 1; }
+    #afad-center .afad-map-panel{ grid-row: 2; }
+  }.turkiye /* NEW: Center-top sadece harita; kutu görünümü */
+  .center-top #afad-center-map{
+    height: 100%;
+    width: 100%;
+    border: 1px solid #c8c8c8;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff;
+  }.turkiye /* AFAD haritasında son deprem işaretçisi (kırmızı uyarı) */
+  .afad-latest-marker{
+    background: transparent;
+    border: none;
+  }.turkiye /* Son deprem işaretçisi (kırmızı) — sürekli yanıp-sönme/pulse */
+.afad-latest-marker .dot{
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #d61f1f !important;
+  position: relative;
+  box-shadow: 0 0 0 0 rgba(214,31,31,0.60) !important;
+  animation: afadPulse 1.1s ease-in-out infinite;
+}.turkiye .afad-latest-marker .dot::after{
+  content:"";
+  position:absolute;
+  inset:-7px;
+  border-radius:50%;
+  border:2px solid rgba(214,31,31,0.35) !important;
+  animation: afadRing 1.1s ease-in-out infinite;
+  pointer-events:none;
+}@keyframes afadPulse{0%{ transform: scale(0.95); opacity: 0.55; }50%{ transform: scale(1.05); opacity: 1;   }100%{ transform: scale(0.95); opacity: 0.55; }
+}@keyframes afadRing{0%{ transform: scale(0.85); opacity: 0.15; }50%{ transform: scale(1.20); opacity: 0.55; }100%{ transform: scale(0.85); opacity: 0.15; }
+}70%{ box-shadow: 0 0 0 16px rgba(214,31,31,0.0); transform: scale(1.03); }100%{ box-shadow: 0 0 0 0 rgba(214,31,31,0.0); transform: scale(1.0); }.turkiye }
+
+  /* AFAD haritasında diğer depremler (mavi, .turkiye daha küçük) */
+  .afad-old-marker{
+    background: transparent;
+    border: none;
+  }.turkiye .afad-old-marker .dot{
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #1e88e5;
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.20);
+  }.turkiye /* Split ile genişlik değişince sağ panel orta alanın üstüne binmesin */
+  .left-column, .turkiye .center-column, .turkiye .right-column, .turkiye .center-top, .turkiye .center-bottom{ min-width: 0; }.turkiye #afad-center, .turkiye #afad-center *{ min-width: 0; }.turkiye #afad-center-map{ overflow: hidden; }.turkiye /* Deprem büyüklüğü sayı boyutu (tüm listeler): 24px */
+  .eq-magnitude, .turkiye .mag, .turkiye .magnitude, .turkiye .mag-value{ font-size: 24px !important; line-height: 1; }.turkiye /* EMSC yer adlarını büyük harf göster */
+  #emsc-panel .eq-location, .turkiye #emsc-panel .location, .turkiye #emsc-panel .eq-loc, .turkiye #emsc-list .eq-location, .turkiye #emsc-list .location, .turkiye #emsc-list .eq-loc{
+    text-transform: uppercase;
+  }.turkiye /* === AFAD: genişlik ve satır arkaplanını sabitle === */
+  .turkiye{ --afad-list-w: 200px; }.turkiye #afad-center{
+    display:flex;
+    gap: 8px;
+    min-width:0;
+  }.turkiye #afad-center .afad-list-panel{
+    flex: 0 0 var(--afad-list-w);
+    width: var(--afad-list-w);
+    min-width: var(--afad-list-w);
+    max-width: var(--afad-list-w);
+  }.turkiye #afad-center .afad-map-panel{
+    flex: 1 1 auto;
+    min-width:0;
+    overflow:hidden;
+  }.turkiye /* AFAD listesinde ilk satır dahil arkaplan farkı olmasın */
+  #afad-center .afad-list-panel .eq-item, .turkiye #afad-center .afad-list-panel .eq-row, .turkiye #afad-center .afad-list-panel .item, .turkiye #afad-center .afad-list-panel li{
+    background: #fff !important;
+    box-shadow: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+  }.turkiye #afad-center .afad-list-panel .latest, .turkiye #afad-center .afad-list-panel .is-latest, .turkiye #afad-center .afad-list-panel .new, .turkiye #afad-center .afad-list-panel .highlight{
+    background: #fff !important;
+    box-shadow: none !important;
+  }.turkiye /* === NEW: Fullscreen red flash for new earthquake === */
+  #quake-flash{
+    position:fixed;
+    inset:0;
+    background: rgba(255,0,0,0.55);
+    pointer-events:none;
+    opacity:0;
+    z-index:99999;
+    transition: opacity 120ms linear;
+  }.turkiye #quake-flash.on{ opacity:1; }
+
+
+</style>
+<style>
+.dunya *{ margin:0; padding:0; box-sizing:border-box; }.dunya{
+    --w-left-w: 350px;
+    --w-right-w: 350px;
+    --vsplitter-w: 6px;
+    --hsplitter-h: 6px;
+    --w-top-h: 60vh;
+  }.dunya .main-grid{
+    display:grid;
+    grid-template-columns: var(--w-left-w) var(--vsplitter-w) minmax(0,1fr) var(--vsplitter-w) var(--w-right-w);
+    grid-template-rows: var(--w-top-h) var(--hsplitter-h) 1fr;
+    height:100vh;
+    width:100vw;
+    gap:0;
+    position:relative;
+    background:#f2f2f2;
+  }.dunya .left-column{ grid-column:1; grid-row:1 / 4; overflow:hidden; }.dunya .splitter-left{ grid-column:2; grid-row:1 / 4; }.dunya .center-top{ grid-column:3; grid-row:1; }.dunya .splitter-center{ grid-column:3; grid-row:2; }.dunya .center-bottom{ grid-column:3; grid-row:3; overflow:hidden; }.dunya .splitter-right{ grid-column:4; grid-row:1 / 4; }.dunya .right-column{ grid-column:5; grid-row:1 / 4; }.dunya .splitter{
+    background:#dedede;
+    border-left:1px solid #c9c9c9;
+    border-right:1px solid #c9c9c9;
+    position:relative;
+    z-index:300;
+  }.dunya .splitter:hover{ background:#d4d4d4; }.dunya .splitter.v{ cursor:col-resize; }.dunya .splitter.v::after{
+    content:"";
+    position:absolute;
+    top:50%; left:50%;
+    transform:translate(-50%,-50%);
+    width:2px; height:40px;
+    background:#9a9a9a; border-radius:2px;
+  }.dunya .splitter.h{
+    cursor:row-resize;
+    border-left:none; border-right:none;
+    border-top:1px solid #c9c9c9;
+    border-bottom:1px solid #c9c9c9;
+  }.dunya .splitter.h::after{
+    content:"";
+    position:absolute;
+    top:50%; left:50%;
+    transform:translate(-50%,-50%);
+    height:2px; width:80px;
+    background:#9a9a9a; border-radius:2px;
+  }.dunya .left-column{
+    background:#f2f2f2;
+    border-right:2px solid #cfcfcf;
+    min-width:0;
+  }.dunya .right-column{
+    background:#f2f2f2;
+    overflow-y:auto;
+    overflow-x:hidden;
+    border-left:2px solid #cfcfcf;
+    min-width:0;
+  }.dunya .right-column::-webkit-scrollbar{ width:8px; }.dunya .right-column::-webkit-scrollbar-track{ background:#e0e0e0; }.dunya .right-column::-webkit-scrollbar-thumb{ background:#b0b0b0; border-radius:4px; }.dunya .center-top{ background:#f2f2f2; overflow:hidden; min-width:0; }.dunya .center-bottom{ background:#f2f2f2; min-width:0; }.dunya .section-header{
+    background:#000;
+    color:#fff;
+    padding:2px 6px;
+    font-size:14px;
+    font-weight:700;
+    position:sticky;
+    top:0;
+    z-index:100;
+    border-bottom:1px solid #c8c8c8;
+  }.dunya .earthquake-list{ padding:0; }.dunya /* NO internal scrollbars */
+  #usgs-list-w, .dunya #big7-list-w, .dunya #apac-list-w{
+    height:auto !important;
+    overflow:hidden !important;
+  }.dunya .loading{ padding:16px; text-align:center; color:#555; font-size:13px; }.dunya .error{ padding:16px; text-align:center; color:#c0392b; font-size:12px; }.dunya .earthquake-item{
+    padding:2px 4px;
+    border-bottom:1px solid #d0d0d0;
+    transition:background .2s;
+    cursor:pointer;
+    background:#f2f2f2;
+  }.dunya .earthquake-item:hover{ background:#e6e6e6; }.dunya .eq-grid{
+    display:grid;
+    grid-template-columns:auto 1fr;
+    grid-template-rows:auto auto auto;
+    column-gap:6px;
+    row-gap:1px;
+    align-items:start;
+  }.dunya .eq-magcell{
+    grid-column:1;
+    grid-row:1 / span 3;
+    display:flex;
+    align-items:center;
+  }.dunya .eq-magnitude{
+    font-weight:800;
+    font-size:24px;
+    line-height:1;
+    padding:2px 6px;
+    border-radius:3px;
+    min-width:58px;
+    text-align:center;
+    color:#fff; /* ✅ numbers ALWAYS white */
+  }.dunya .eq-loc{
+    grid-column:2; grid-row:1;
+    font-size:13px;
+    font-weight:700;
+    line-height:1.15;
+    color:#111;
+  }.dunya .eq-date{
+    grid-column:2; grid-row:2;
+    font-size:12px;
+    color:#666;
+    line-height:1.15;
+    white-space:nowrap;
+  }.dunya .eq-depthline{
+    grid-column:2; grid-row:3;
+    font-size:12px;
+    color:#555;
+    line-height:1.15;
+    white-space:nowrap;
+  }.dunya /* ✅ <3 green, .dunya 3-9 gradient, .dunya 9+ black */
+  .mag2{ background:#27ae60; }.dunya /* <3.0  GREEN */
+
+.mag3{ background:#FF9D00; }.dunya /* 3.0–3.9  YELLOW (parlak ama belirgin) */
+.mag4{ background:#FF7700; }.dunya /* 4.0–4.9  LIGHT ORANGE */
+.mag5{ background:#FF3300; }.dunya /* 5.0–5.9  DARK ORANGE */
+
+.mag6{ background:#E60000; }.dunya /* 6.0–6.9  LIGHT RED */
+.mag7{ background:#772222; }.dunya /* 7.0–7.9  DARK RED */
+
+.mag8{ background:#7f0000; }.dunya /* 8.0–8.9  BURGUNDY */
+.mag10{ background:#000000; }.dunya /* 9.0+    BLACK */
+
+  #map-w{ width:100%; height:100%; }.dunya #quake-flash-w{
+    position:fixed;
+    inset:0;
+    background: rgba(255,0,0,0.55);
+    pointer-events:none;
+    opacity:0;
+    z-index:99999;
+    transition: opacity 120ms linear;
+  }.dunya #quake-flash-w.on{ opacity:1; }.dunya .latest-marker{ background:transparent; border:none; }.dunya .latest-marker .dot{
+    width:20px; height:20px;
+    border-radius:50%;
+    background:#d61f1f;
+    box-shadow: 0 0 0 0 rgba(214,31,31,0.55);
+    position:relative;
+    animation:pulse 1.6s infinite;
+  }.dunya .latest-marker .dot::after{
+    content:"";
+    position:absolute;
+    inset:-6px;
+    border-radius:50%;
+    border:2px solid rgba(214,31,31,0.35);
+  }@keyframes pulse{0%{ box-shadow:0 0 0 0 rgba(214,31,31,0.55); transform:scale(1.0); }70%{ box-shadow:0 0 0 16px rgba(214,31,31,0.0); transform:scale(1.03); }100%{ box-shadow:0 0 0 0 rgba(214,31,31,0.0); transform:scale(1.0); }
+  }.dunya .old-marker{ background:transparent; border:none; }.dunya .old-marker .dot{
+    width:16px; height:16px;
+    border-radius:50%;
+    background:#1e88e5;
+    border:2px solid #ffffff;
+    box-shadow:0 2px 6px rgba(0,0,0,0.20);
+  }
+
+</style>
+
+<style>
+/* v11 fixes: ensure splitters are draggable on both pages (hit area above overlays) */
+.turkiye .splitter, .dunya .splitter{ z-index: 50; }
+
+/* v11 fix: World (Leaflet) popup padding */
+.dunya .leaflet-popup-content-wrapper{ padding: 10px 12px; }
+.dunya .leaflet-popup-content{ margin: 8px 10px; }
+.dunya .leaflet-popup-tip-container{ display:none; }
+.dunya .leaflet-popup{ margin-bottom: 22px; } /* marker üstüne binmesin */
+</style>
+
+</head>
+<body>
+
+<div class="page on turkiye">
+
+<div id="quake-flash"></div>
+
+<div class="main-grid">
+  <div class="left-column">
+    <div class="left-afad">
+      <div class="section-header">AFAD</div>
+      <div id="afad-center-list" class="earthquake-list">
+        <div class="loading">Yükleniyor...</div>
+      </div>
+    </div>
+
+    <div class="splitter splitter-left-h h" title="Sürükle: AFAD yüksekliği"></div>
+
+    <div class="left-kandilli">
+      <div class="section-header">KANDİLLİ</div>
+      <div id="afad-list" class="earthquake-list">
+        <div class="loading">Yükleniyor...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="splitter splitter-left v" title="Sürükle: Sol genişlik"></div>
+
+  <div class="center-top">
+    <div id="afad-center-map"></div>
+  </div>
+
+
+  <div class="splitter splitter-center h" title="Sürükle: Harita yüksekliği"></div>
+
+  <div class="center-middle" style="display:flex; flex-direction:column; width:100%; height:100%; overflow:hidden;">
+    <div class="section-header">EN BÜYÜKLER (AFAD - SON 3 GÜN)</div>
+    <div id="tr-big-3d-list" class="earthquake-list" style="overflow-y:auto; flex:1;">
+      <div class="loading">Yükleniyor...</div>
+    </div>
+  </div>
+
+  <div class="splitter splitter-center-2 h" title="Sürükle: Liste yüksekliği"></div>
+
+  <div class="center-bottom">
+    <div class="stations-grid">
+      <div class="station-card">
+        <div class="station-title">Musul</div>
+        <div class="station-frame-wrap"
+             data-orig-visible-w="640" data-orig-visible-h="330"
+             data-orig-iframe-w="2000" data-orig-iframe-h="850"
+             data-orig-left="-680" data-orig-top="-95">
+          <button class="refresh-button" title="Yenile">↻</button>
+          <div class="refresh-warning">Yenileniyor...</div>
+          <iframe data-src="https://dataview.raspberryshake.org/#/embed/AM/R079D/00/EHZ" src="about:blank" allowfullscreen></iframe>
+        </div>
+      </div>
+
+
+      <div class="station-card">
+        <div class="station-title">Şişli (İstanbul)</div>
+        <div class="station-frame-wrap"
+             data-orig-visible-w="640" data-orig-visible-h="330"
+             data-orig-iframe-w="2000" data-orig-iframe-h="850"
+             data-orig-left="-680" data-orig-top="-95">
+          <button class="refresh-button" title="Yenile">↻</button>
+          <div class="refresh-warning">Yenileniyor...</div>
+          <iframe data-src="https://dataview.raspberryshake.org/#/embed/AM/RF9F7/00/EHZ" src="about:blank" allowfullscreen></iframe>
+        </div>
+      </div>
+
+      <div class="station-card">
+        <div class="station-title">Kartal (İstanbul)</div>
+        <div class="station-frame-wrap"
+             data-orig-visible-w="640" data-orig-visible-h="330"
+             data-orig-iframe-w="2000" data-orig-iframe-h="850"
+             data-orig-left="-680" data-orig-top="-95">
+          <button class="refresh-button" title="Yenile">↻</button>
+          <div class="refresh-warning">Yenileniyor...</div>
+          <iframe data-src="https://dataview.raspberryshake.org/#/embed/AM/R772A/00/EHZ" src="about:blank" allowfullscreen></iframe>
+        </div>
+      </div>
+
+      <div class="station-card">
+        <div class="station-title">Kıbrıs (KKTC)</div>
+        <div class="station-frame-wrap"
+             data-orig-visible-w="640" data-orig-visible-h="330"
+             data-orig-iframe-w="2000" data-orig-iframe-h="850"
+             data-orig-left="-680" data-orig-top="-95">
+          <button class="refresh-button" title="Yenile">↻</button>
+          <div class="refresh-warning">Yenileniyor...</div>
+          <iframe data-src="https://dataview.raspberryshake.org/#/embed/AM/R9AD8/00/EHZ" src="about:blank" allowfullscreen></iframe>
+        </div>
+      </div>
+
+<div class="station-card">
+        <div class="station-title">Konak (İzmir)</div>
+        <div class="station-frame-wrap"
+             data-orig-visible-w="640" data-orig-visible-h="330"
+             data-orig-iframe-w="2000" data-orig-iframe-h="850"
+             data-orig-left="-680" data-orig-top="-95">
+          <button class="refresh-button" title="Yenile">↻</button>
+          <div class="refresh-warning">Yenileniyor...</div>
+          <iframe data-src="https://dataview.raspberryshake.org/#/embed/AM/R6080/00/EHZ" src="about:blank" allowfullscreen></iframe>
+        </div>
+      </div>
+
+      <div class="station-card">
+        <div class="station-title">Sisam Adası (İzmir)</div>
+        <div class="station-frame-wrap"
+             data-orig-visible-w="640" data-orig-visible-h="330"
+             data-orig-iframe-w="2000" data-orig-iframe-h="850"
+             data-orig-left="-680" data-orig-top="-95">
+          <button class="refresh-button" title="Yenile">↻</button>
+          <div class="refresh-warning">Yenileniyor...</div>
+          <iframe data-src="https://dataview.raspberryshake.org/#/embed/AM/RF2DD/00/EHZ" src="about:blank" allowfullscreen></iframe>
+        </div>
+      </div>
+
+      <div class="station-card">
+        <div class="station-title">Amorgos Adası (Bodrum)</div>
+        <div class="station-frame-wrap"
+             data-orig-visible-w="640" data-orig-visible-h="330"
+             data-orig-iframe-w="2000" data-orig-iframe-h="850"
+             data-orig-left="-680" data-orig-top="-95">
+          <button class="refresh-button" title="Yenile">↻</button>
+          <div class="refresh-warning">Yenileniyor...</div>
+          <iframe data-src="https://dataview.raspberryshake.org/#/embed/AM/R56D5/00/EHZ" src="about:blank" allowfullscreen></iframe>
+        </div>
+      </div>
+
+      <div class="station-card">
+        <div class="station-title">Didim (Aydın)</div>
+        <div class="station-frame-wrap"
+             data-orig-visible-w="640" data-orig-visible-h="330"
+             data-orig-iframe-w="2000" data-orig-iframe-h="850"
+             data-orig-left="-680" data-orig-top="-95">
+          <button class="refresh-button" title="Yenile">↻</button>
+          <div class="refresh-warning">Yenileniyor...</div>
+          <iframe data-src="https://dataview.raspberryshake.org/#/embed/AM/R6CF4/00/EHZ" src="about:blank" allowfullscreen></iframe>
+        </div>
+      </div>
+
+
+     
+   
+    </div>
+  </div>
+
+  <div class="splitter splitter-right v" title="Sürükle: Sağ genişlik"></div>
+
+  <div class="right-column">
+    <div class="section-header">EMSC TÜRKİYE</div>
+    <div id="emsc-list" class="earthquake-list">
+      <div class="loading">Yükleniyor...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* === NEW: Alert (sound + red flash) === */
+(function(){
+  if (window.__quakeAlert) return;
+  const FLASH_MS = 3000;
+  const FLASH_INTERVAL = 250; // blink
+  const LOCAL_SOUND = 'alert.wav';
+  const REMOTE_SOUND = 'https://deprem.afad.gov.tr/assets/sounds/alert.wav';
+
+  let enabled = true;
+  let unlocked = false;
+  let audio = null;
+  let flashTimer = null;
+
+  function ensureAudio(){
+    if(audio) return audio;
+    audio = new Audio();
+    audio.preload = 'auto';
+    audio.src = LOCAL_SOUND;
+    audio.onerror = () => { audio.src = REMOTE_SOUND; };
+    return audio;
+  }
+
+  async function prime(){
+    try{
+      const a = ensureAudio();
+      a.muted = true;
+      await a.play();
+      a.pause();
+      a.currentTime = 0;
+      a.muted = false;
+      unlocked = true;
+    } catch(e){
+      // still locked; will try again on user interaction
+    }
+  }
+
+  function flash(){
+    const el = document.getElementById('quake-flash');
+    if(!el) return;
+    if(flashTimer){ clearInterval(flashTimer); flashTimer=null; }
+    const start = Date.now();
+    let on = false;
+    flashTimer = setInterval(()=>{
+      const t = Date.now() - start;
+      if(t >= FLASH_MS){
+        el.classList.remove('on');
+        clearInterval(flashTimer);
+        flashTimer=null;
+        return;
+      }
+      on = !on;
+      el.classList.toggle('on', on);
+    }, FLASH_INTERVAL);
+  }
+
+  async function play(){
+    if(!enabled) return;
+    const a = ensureAudio();
+    try{
+      if(!unlocked) await prime();
+      a.currentTime = 0;
+      await a.play();
+    } catch(e){
+      // autoplay blocked; ignore
+    }
+  }
+
+  function trigger(source, meta){
+    try{ window.__onQuakeAlert && window.__onQuakeAlert(source, meta); }catch(e){}
+
+    if(!enabled) { flash(); return; }
+    flash();
+    play();
+    try{ window.__delayPageSwitch && window.__delayPageSwitch(10000); }catch(e){}
+  }
+
+  function setEnabled(v){
+    enabled = !!v;
+    try{
+      if(audio) audio.muted = !enabled;
+    }catch(e){}
+  }
+  function isEnabled(){ return enabled; }
+
+  // unlock on first user interaction
+  window.addEventListener('pointerdown', ()=>prime(), {once:true, passive:true});
+  window.addEventListener('keydown', ()=>prime(), {once:true});
+
+  window.__quakeAlert = { trigger, prime, setEnabled, isEnabled };
+})();
+
+/* ✅ Magnitude -> CSS class (mag2..mag10) */
+function magToClass(m){
+  const mag = Number(m) || 0;
+  if (mag < 3) return 'mag2';
+  if (mag < 4) return 'mag3';
+  if (mag < 5) return 'mag4';
+  if (mag < 6) return 'mag5';
+  if (mag < 7) return 'mag6';
+  if (mag < 8) return 'mag7';
+  if (mag < 9) return 'mag8';
+  return 'mag10';
+}
+
+
+
+(function(){
+
+  const rootStyle = document.documentElement.style;
+
+  const minW = 220, maxW = 650;   // sol/sağ genişlik sınırı
+  const minTop = 60;             // üst (boş alan) min px
+  const minBottom = 160;         // istasyon alanı min px
+
+  const savedLeft = localStorage.getItem('panel_left_w');
+  const savedRight = localStorage.getItem('panel_right_w');
+  const savedTop = localStorage.getItem('panel_top_h');
+  const savedAfadLeft = localStorage.getItem('panel_afad_left_h');
+
+  if (savedLeft) rootStyle.setProperty('--left-w', savedLeft);
+  if (savedRight) rootStyle.setProperty('--right-w', savedRight);
+  if (savedTop) rootStyle.setProperty('--top-h', savedTop);
+  if (savedAfadLeft) rootStyle.setProperty('--afad-left-h', savedAfadLeft);
+
+  
+  // ======= Splitter / Boyutlandırma (Türkiye + Dünya, çakışmasız) =======
+  // Not: Değerleri ilgili sayfanın root'una (.turkiye / .dunya) yazarız.
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  function pxFromVar(root, varName, fallbackPx){
+    const raw = getComputedStyle(root).getPropertyValue(varName).trim();
+    if(!raw) return fallbackPx;
+    if(raw.endsWith('vh')){
+      const vh = parseFloat(raw) || 0;
+      return window.innerHeight * (vh/100);
+    }
+    if(raw.endsWith('vw')){
+      const vw = parseFloat(raw) || 0;
+      return window.innerWidth * (vw/100);
+    }
+    const n = parseFloat(raw);
+    return Number.isFinite(n) ? n : fallbackPx;
+  }
+  function setVarPx(root, varName, px){
+    root.style.setProperty(varName, Math.round(px) + 'px');
+  }
+
+  let __drag = null;
+  const __onMove = (e) => {
+    if(!__drag) return;
+    const dx = e.clientX - __drag.startX;
+    const dy = e.clientY - __drag.startY;
+
+    const root = __drag.root;
+    const isTR = root.classList.contains('turkiye');
+    const isWR = root.classList.contains('dunya');
+
+    if(__drag.kind === 'left'){
+      const vname = isTR ? '--left-w' : '--w-left-w';
+      const next = clamp(__drag.startLeft + dx, 180, window.innerWidth - 220);
+      setVarPx(root, vname, next);
+    } else if(__drag.kind === 'right'){
+      const vname = isTR ? '--right-w' : '--w-right-w';
+      const next = clamp(__drag.startRight - dx, 180, window.innerWidth - 220);
+      setVarPx(root, vname, next);
+    } else if(__drag.kind === 'center'){
+      const vname = isTR ? '--top-h' : '--w-top-h';
+      const next = clamp(__drag.startTop + dy, 140, window.innerHeight - 180);
+      setVarPx(root, vname, next);
+    } else if(__drag.kind === 'afadLeft'){
+      if(!isTR) return;
+      const vname = '--afad-left-h';
+      const next = clamp(__drag.startAfad + dy, 160, window.innerHeight - 220);
+      setVarPx(root, vname, next);
+    }
+
+    // Harita/iframe boyutları için repaint/resize tetikle
+    try{ invalidateMapThrottled(); }catch(e){}
+    try{ scaleAllIframes(); }catch(e){}
+  };
+
+  const __stop = () => {
+    if(!__drag) return;
+    __drag = null;
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    window.removeEventListener('mousemove', __onMove);
+    window.removeEventListener('mouseup', __stop);
+  };
+
+  window.addEventListener('blur', __stop);
+
+  function __start(kind, e){
+    const splitter = e.currentTarget;
+    const root = splitter.closest('.turkiye, .dunya') || document.documentElement;
+
+    __drag = {
+      kind,
+      root,
+      startX: e.clientX,
+      startY: e.clientY,
+      startLeft: pxFromVar(root, root.classList.contains('turkiye') ? '--left-w' : '--w-left-w', 350),
+      startRight: pxFromVar(root, root.classList.contains('turkiye') ? '--right-w' : '--w-right-w', 350),
+      startTop: pxFromVar(root, root.classList.contains('turkiye') ? '--top-h' : '--w-top-h', window.innerHeight*0.5),
+      startAfad: pxFromVar(root, '--afad-left-h', window.innerHeight*0.42),
+    };
+
+    document.body.style.cursor = (kind === 'center' || kind === 'afadLeft') ? 'row-resize' : 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('mousemove', __onMove);
+    window.addEventListener('mouseup', __stop);
+  }
+
+  // Tüm splitter'lara bağlan (Türkiye + Dünya)
+// Not: World DOM'u bu scriptten sonra geldiği için bind işlemini yeniden çağırabiliriz.
+function __bindSplitters(){
+  const bind = (sel, kind) => {
+    document.querySelectorAll(sel).forEach(el=>{
+      if(el.__bound_splitter) return;
+      el.__bound_splitter = true;
+      el.addEventListener('mousedown', (e)=>__start(kind, e));
+    });
+  };
+  bind('.turkiye .splitter-left', 'left');
+  bind('.turkiye .splitter-right', 'right');
+  bind('.turkiye .splitter-center', 'center');
+  bind('.turkiye .splitter-left-h', 'afadLeft');
+
+  bind('.dunya .splitter-left', 'left');
+  bind('.dunya .splitter-right', 'right');
+  bind('.dunya .splitter-center', 'center');
+}
+__bindSplitters();
+document.addEventListener('DOMContentLoaded', __bindSplitters);
+window.addEventListener('load', __bindSplitters);
+// ======= /Splitter =======
+/* AFAD + EMSC */
+  function parseEqDateTR(raw) {
+    if (raw == null) return null;
+
+    if (typeof raw === 'number') {
+      const d = new Date(raw);
+      return isNaN(d.getTime()) ? null : d;
+    }
+
+    let s = String(raw).trim();
+    if (!s) return null;
+
+    let d = new Date(s);
+    if (!isNaN(d.getTime())) return d;
+
+    s = s.replace('T', ' ').trim();
+
+    {
+      const t = s.replace(/\//g, '-');
+      const m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2})(?:\.(\d+))?)?/);
+      if (m) {
+        const y  = parseInt(m[1], 10);
+        const mo = parseInt(m[2], 10) - 1;
+        const da = parseInt(m[3], 10);
+        const hh = parseInt(m[4], 10);
+        const mi = parseInt(m[5], 10);
+        const ss = parseInt(m[6] || '0', 10);
+        const ms = parseInt((m[7] || '0').slice(0,3), 10) || 0;
+        d = new Date(y, mo, da, hh, mi, ss, ms);
+        return isNaN(d.getTime()) ? null : d;
+      }
+    }
+
+    {
+      const t = s.replace(/\//g, '.').replace(/-/g, '.');
+      // yyyy.mm.dd hh:mm:ss (ör. 2026.02.01 21:58:10)
+      const mY = t.match(/^(\d{4})\.(\d{1,2})\.(\d{1,2})\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
+      if (mY) {
+        const y  = parseInt(mY[1], 10);
+        const mo = parseInt(mY[2], 10) - 1;
+        const da = parseInt(mY[3], 10);
+        const hh = parseInt(mY[4], 10);
+        const mi = parseInt(mY[5], 10);
+        const ss = parseInt(mY[6] || '0', 10);
+        d = new Date(y, mo, da, hh, mi, ss);
+        return isNaN(d.getTime()) ? null : d;
+      }
+
+      const m = t.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
+      if (m) {
+        const da = parseInt(m[1], 10);
+        const mo = parseInt(m[2], 10) - 1;
+        const y  = parseInt(m[3], 10);
+        const hh = parseInt(m[4], 10);
+        const mi = parseInt(m[5], 10);
+        const ss = parseInt(m[6] || '0', 10);
+        d = new Date(y, mo, da, hh, mi, ss);
+        return isNaN(d.getTime()) ? null : d;
+      }
+    }
+
+    return null;
+  }
+
+  function pickAfadDate(eq) {
+    return (
+      eq.date_time ?? eq.datetime ?? eq.dateTime ?? eq.date_time_local ?? eq.date_local ??
+      eq.date ?? eq.time ?? eq.eventDate ?? eq.event_date ??
+      eq.createdDate ?? eq.created_date ?? eq.created_at ?? eq.updated_at ??
+      eq.timestamp ?? eq.originTime ?? eq.origin_time ?? null
+    );
+  }
+  function pickAfadMag(eq){ return eq.magnitude ?? eq.mag ?? eq.ml ?? eq.mw ?? eq.md ?? 0; }
+  function pickAfadDepth(eq){ return eq.depth ?? eq.derinlik ?? 0; }
+  function pickAfadLocation(eq){ return eq.location ?? eq.place ?? eq.title ?? eq.lokasyon ?? 'Bilinmiyor'; }
+
+  function nowIsoNoMs(){
+    const d = new Date();
+    const pad = n => String(n).padStart(2,'0');
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
+  async function loadAFAD() {
+    const container = document.getElementById('afad-list');
+    if (!container) return;
+
+    // Prevent overlapping refreshes
+    if (loadAFAD._inFlight) return;
+    loadAFAD._inFlight = true;
+
+    const API_PRIMARY = 'https://api.orhanaydogdu.com.tr/deprem/kandilli/live?skip=0&limit=200'; // OrhanAydogdu (Kandilli)
+    const API_FALLBACK = 'https://api.orhanaydogdu.com.tr/deprem/kandilli/live?skip=0&limit=200';
+    const timeoutMs = 12000;
+
+    async function fetchJson(url){
+      const controller = ('AbortController' in window) ? new AbortController() : null;
+      const to = setTimeout(() => { try { controller && controller.abort(); } catch (e) {} }, timeoutMs);
+      try{
+        const res = await fetch(url, {
+          method: 'GET',
+          cache: 'no-store',
+          headers: { 'cache-control': 'no-cache', 'pragma': 'no-cache' },
+          signal: controller ? controller.signal : undefined
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      } finally {
+        clearTimeout(to);
+      }
+    }
+
+    function toArray(json){
+      if (Array.isArray(json)) return json;
+      if (Array.isArray(json?.result)) return json.result;
+      if (Array.isArray(json?.data)) return json.data;
+      if (Array.isArray(json?.earthquakes)) return json.earthquakes;
+      return [];
+    }
+
+    function maxTs(rows){
+      let mx = 0;
+      for (const r of rows){
+        const d = parseEqDateTR(pickAfadDate(r));
+        const t = d ? d.getTime() : 0;
+        if (t > mx) mx = t;
+      }
+      return mx;
+    }
+
+    try {
+      // 1) primary (kandilli.deno.dev)
+      let rowsA = [];
+      try{
+        const u1 = new URL(API_PRIMARY, window.location.href);
+        u1.searchParams.set('_', String(Date.now())); // cache-bust
+        const json1 = await fetchJson(u1.toString());
+        rowsA = toArray(json1);
+      } catch(e){
+        rowsA = [];
+      }
+
+      // 2) fallback (orhanaydogdu)
+      let rowsB = [];
+      try{
+        const u2 = new URL(API_FALLBACK, window.location.href);
+        u2.searchParams.set('limit', '100');
+        u2.searchParams.set('_', String(Date.now())); // cache-bust
+        const json2 = await fetchJson(u2.toString());
+        rowsB = toArray(json2);
+      } catch(e){
+        rowsB = [];
+      }
+
+      const useRows = (rowsA.length && (!rowsB.length || maxTs(rowsA) >= maxTs(rowsB))) ? rowsA : rowsB;
+
+      if (useRows.length > 0) {
+        displayAFADAlternative(useRows);
+      } else {
+        container.innerHTML = '<div class="loading">Gösterilecek deprem bulunamadı</div>';
+      }
+    } catch (err) {
+      console.error('Kandilli yükleme hatası:', err);
+      container.innerHTML = '<div class="error">Kandilli verisi alınamadı.<br>Lütfen sayfayı yenileyin.</div>';
+    } finally {
+      loadAFAD._inFlight = false;
+    }
+  }
+
+  function renderTimeLine(timeStr){
+    if (!timeStr) return '';
+    return `<div class="eq-time">${timeStr}</div>`;
+  }
+
+  function displayAFAD(earthquakes) {
+    const container = document.getElementById('afad-list');
+    if (!earthquakes || earthquakes.length === 0) {
+      container.innerHTML = '<div class="loading">Deprem verisi bulunamadı</div>';
+      return;
+    }
+
+    let html = '';
+    earthquakes.slice(0, 100).forEach(eq => {
+      try {
+        const magVal = parseFloat(pickAfadMag(eq) || 0);
+        const mag = isNaN(magVal) ? 0 : magVal;
+
+        const magClass = magToClass(mag);
+
+        const rawDate = pickAfadDate(eq);
+        const date = parseEqDateTR(rawDate);
+
+        const timeStr = date
+          ? date.toLocaleString('tr-TR', {
+              day: '2-digit', month: '2-digit', year: 'numeric',
+              hour: '2-digit', minute: '2-digit', second: '2-digit'
+            })
+          : '';
+
+        const location = String(pickAfadLocation(eq) || 'Bilinmiyor').toLocaleUpperCase('tr-TR');
+        const depthVal = parseFloat(pickAfadDepth(eq) || 0);
+        const depth = isNaN(depthVal) ? 0 : depthVal;
+        
+        html += `
+          <div class="earthquake-item">
+            <div class="eq-grid">
+              <div class="eq-magcell">
+                <span class="eq-magnitude ${magClass}">${mag.toFixed(1)}</span>
+              </div>
+              <div class="eq-loc">${location}</div>
+              <div class="eq-date">${timeStr || ''}</div>
+              <div class="eq-depthline">Derinlik: ${depth.toFixed(1)} km</div>
+            </div>
+          </div>
+        `;
+
+
+      } catch (e) { console.log('AFAD parse hatası:', e); }
+    });
+
+    container.innerHTML = html || '<div class="loading">AFAD verisi geldi ama alanlar eşleşmedi.</div>';
+      try{ if(typeof limitLeftListsDebounced==='function') limitLeftListsDebounced(); }catch(e){}
+  }
+
+  function displayAFADAlternative(earthquakes) {
+    const container = document.getElementById('afad-list');
+    try{ window.__kandilliRows = Array.isArray(earthquakes) ? earthquakes : []; }catch(e){}
+
+    let html = '';
+    earthquakes.slice(0, 100).forEach(eq => {
+      try {
+        const magVal = parseFloat(eq.mag || 0);
+        const mag = isNaN(magVal) ? 0 : magVal;
+
+        const magClass = magToClass(mag);
+
+        const rawDate = pickAfadDate(eq) ?? eq.date ?? eq.date_time ?? eq.datetime ?? null;
+        const date = parseEqDateTR(rawDate);
+        const timeStr = date
+          ? date.toLocaleString('tr-TR', {
+              day: '2-digit', month: '2-digit', year: 'numeric',
+              hour: '2-digit', minute: '2-digit', second: '2-digit'
+            })
+          : '';
+
+        const location = String(eq.title || eq.location || 'Bilinmiyor').toLocaleUpperCase('tr-TR');
+        const depthVal = parseFloat(eq.depth || 0);
+        const depth = isNaN(depthVal) ? 0 : depthVal;
+        
+        html += `
+          <div class="earthquake-item">
+            <div class="eq-grid">
+              <div class="eq-magcell">
+                <span class="eq-magnitude ${magClass}">${mag.toFixed(1)}</span>
+              </div>
+              <div class="eq-loc">${location}</div>
+              <div class="eq-date">${timeStr || ''}</div>
+              <div class="eq-depthline">Derinlik: ${depth.toFixed(1)} km</div>
+            </div>
+          </div>
+        `;
+
+
+      } catch (e) { console.log('Alternatif parse hatası:', e); }
+    });
+
+    container.innerHTML = html || '<div class="loading">Gösterilecek deprem bulunamadı</div>';
+      try{ if(typeof limitLeftListsDebounced==='function') limitLeftListsDebounced(); }catch(e){}
+  }
+
+  async function loadEMSC() {
+    const container = document.getElementById('emsc-list');
+    try {
+      const response = await fetch('https://www.seismicportal.eu/fdsnws/event/1/query?limit=200&format=json&orderby=time&minlat=35&maxlat=43&minlon=25&maxlon=46');
+      if (!response.ok) throw new Error('EMSC yanıt vermedi');
+
+      const data = await response.json();
+      try{ window.__emscFeatures = (data && Array.isArray(data.features)) ? data.features : []; }catch(e){}
+      if (!data || !data.features || data.features.length === 0) {
+        container.innerHTML = '<div class="loading">Türkiye bölgesinde deprem bulunamadı</div>';
+        return;
+      }
+
+      let html = '';
+      data.features.forEach(eq => {
+        try {
+          const mag = parseFloat(eq.properties.mag || 0);
+          const magClass = magToClass(mag);
+
+          const date = new Date(eq.properties.time);
+          const timeStr = date.toLocaleString('tr-TR', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', second: '2-digit'
+          });
+
+          const location = eq.properties.flynn_region || eq.properties.place || 'Bilinmiyor';
+          const depth = eq.geometry.coordinates[2] || 0;
+
+          
+          html += `
+            <div class="earthquake-item">
+              <div class="eq-grid">
+                <div class="eq-magcell">
+                  <span class="eq-magnitude ${magClass}">${mag.toFixed(1)}</span>
+                </div>
+                <div class="eq-loc">${location}</div>
+                <div class="eq-date">${timeStr}</div>
+                <div class="eq-depthline">Derinlik: ${depth.toFixed(1)} km</div>
+              </div>
+            </div>
+          `;
+
+        } catch (e) { console.log('EMSC parse hatası:', e); }
+      });
+
+      container.innerHTML = html || '<div class="loading">Gösterilecek deprem bulunamadı</div>';
+    } catch (error) {
+      console.error('EMSC yükleme hatası:', error);
+      container.innerHTML = '<div class="error">EMSC verisi yüklenemedi.<br>Lütfen sayfayı yenileyin.</div>';
+    }
+  }
+
+  /* İstasyonlar: lazy load + yenile */
+  function showWarn(wrap, on){
+    const w = wrap.querySelector('.refresh-warning');
+    if(!w) return;
+    w.classList.toggle('visible', !!on);
+  }
+
+  function loadStation(wrap){
+    const iframe = wrap.querySelector('iframe');
+    if(!iframe) return;
+    const src = iframe.getAttribute('data-src');
+    if(!src) return;
+    if (iframe.dataset.loaded === '1') return;
+    iframe.src = src;
+    iframe.dataset.loaded = '1';
+  }
+
+  function refreshStation(wrap){
+    const iframe = wrap.querySelector('iframe');
+    if(!iframe) return;
+
+    if (iframe.dataset.loaded !== '1') {
+      showWarn(wrap, true);
+      loadStation(wrap);
+      setTimeout(()=>showWarn(wrap,false), 1200);
+      return;
+    }
+
+    const currentSrc = iframe.src;
+    showWarn(wrap, true);
+    iframe.src = 'about:blank';
+    setTimeout(()=>{
+      iframe.src = currentSrc;
+      setTimeout(()=>showWarn(wrap,false), 1200);
+    }, 150);
+  }
+
+  const observer = ('IntersectionObserver' in window)
+    ? new IntersectionObserver((entries)=>{
+        entries.forEach(entry=>{
+          if(entry.isIntersecting) loadStation(entry.target);
+        });
+      }, { root: document.querySelector('.center-bottom'), threshold: 0.15 })
+    : null;
+
+  document.querySelectorAll('.station-frame-wrap').forEach(wrap=>{
+    const btn = wrap.querySelector('.refresh-button');
+    if(btn) btn.addEventListener('click', ()=>refreshStation(wrap));
+    if(observer) observer.observe(wrap);
+    else loadStation(wrap);
+  });
+
+  /* Ölçek/pozisyon */
+  function adjustFrame(wrap) {
+    const iframe = wrap.querySelector('iframe');
+    if (!iframe) return;
+
+    const origVisibleW = parseFloat(wrap.dataset.origVisibleW) || 640;
+    const origVisibleH = parseFloat(wrap.dataset.origVisibleH) || 330;
+    const origIframeW = parseFloat(wrap.dataset.origIframeW) || 2000;
+    const origIframeH = parseFloat(wrap.dataset.origIframeH) || 850;
+    const origLeft = parseFloat(wrap.dataset.origLeft) || -680;
+    const origTop = parseFloat(wrap.dataset.origTop) || -95;
+
+    // Hücre yüksekliği büyüdükçe (panel yukarı doğru genişleyince) boşluk oluşmasın:
+    // - wrap yüksekliğini mevcut kartın "kalan" yüksekliğine kilitle
+    // - ölçeği hem genişlik hem yükseklikten hesaplayıp "cover" mantığıyla seç (max)
+    const card = wrap.closest('.station-card');
+    const title = card ? card.querySelector('.station-title') : null;
+
+    const containerW = wrap.clientWidth;
+    const cardH = card ? card.clientHeight : 0;
+    const titleH = title ? title.offsetHeight : 0;
+
+    // header/başlık dışında kalan gerçek görünür yükseklik
+    const availableH = Math.max(80, (cardH ? (cardH - titleH) : wrap.clientHeight));
+
+    const scaleW = containerW / origVisibleW;
+    const scaleH = availableH / origVisibleH;
+    const scale = Math.max(scaleW, scaleH);
+
+    wrap.style.height = Math.round(availableH) + 'px';
+
+    iframe.style.width = origIframeW + 'px';
+    iframe.style.height = origIframeH + 'px';
+
+    // Merkezleme: cover ölçeği büyüdükçe kırpma olur; y ekseninde üst boşluk yaratmayalım.
+    const tx = (origLeft * scale) + ((containerW - (origVisibleW * scale)) / 2);
+    const ty = (origTop * scale) + ((availableH - (origVisibleH * scale)) / 2);
+
+    iframe.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+  }
+
+  function adjustAllFrames() {
+    document.querySelectorAll('.station-frame-wrap').forEach(adjustFrame);
+  }
+
+  function debounce(fn, delay) {
+    let t;
+    return function() {
+      clearTimeout(t);
+      t = setTimeout(fn, delay);
+    };
+  }
+  const adjustAllFramesDebounced = debounce(adjustAllFrames, 60);
+
+
+  // Sol listelerde scroll yok: sığmayan satırları gizle
+  function limitListToFit(listEl){ return; }
+
+  function limitLeftLists(){
+    try{ limitListToFit(document.getElementById('afad-center-list')); }catch(e){}
+    try{ limitListToFit(document.getElementById('afad-list')); }catch(e){}
+  }
+  const limitLeftListsDebounced = debounce(limitLeftLists, 80);
+
+
+  // EMSC ekranda görünen bölge etiketlerini Türkçeleştir (render sonrası, veri akışına dokunmaz)
+  function trEmscText(txt){
+    if(!txt) return '';
+    let t = String(txt).trim().replace(/\s+/g,' ');
+    t = t.replace(/AEDEAN/gi,'AEGEAN');
+
+    t = t.replace(/NEAR THE COAST OF\s+/gi,'Sahil Yakınında ');
+    // Yeni bir EMSC yer adı eklemek için: 'INGILIZCE METIN': 'Türkçe Karşılık', satırı ekle.
+const dict = {
+      'WESTERN TURKEY': 'Batı Türkiye',
+      'EASTERN TURKEY': 'Doğu Türkiye',
+      'NORTHERN TURKEY': 'Kuzey Türkiye',
+      'SOUTHERN TURKEY': 'Güney Türkiye',
+      'CENTRAL TURKEY': 'Orta Türkiye',
+      'NORTHWESTERN TURKEY': 'Kuzeybatı Türkiye',
+      'NORTHEASTERN TURKEY': 'Kuzeydoğu Türkiye',
+      'SOUTHWESTERN TURKEY': 'Güneybatı Türkiye',
+      'SOUTHEASTERN TURKEY': 'Güneydoğu Türkiye',
+      'AEGEAN SEA': 'Ege Denizi',
+      'MARMARA SEA': 'Marmara Denizi',
+      'BLACK SEA': 'Karadeniz',
+      'MEDITERRANEAN SEA': 'Akdeniz',
+      'TURKEY-IRAQ BORDER': 'Türkiye-Irak Sınırı',
+      'TURKEY-IRAN BORDER': 'Türkiye-İran Sınırı',
+      'TURKEY-SYRIA BORDER': 'Türkiye-Suriye Sınırı',
+      'TURKEY-GREECE BORDER': 'Türkiye-Yunanistan Sınırı',
+      'NORTHWESTERN IRAN': 'Kuzeybatı İran',
+      'NORTHERN IRAN': 'Kuzey İran',
+      'EASTERN IRAN': 'Doğu İran',
+      'WESTERN IRAN': 'Batı İran'
+    };
+
+    const up = t.toUpperCase();
+    if(dict[up]) return dict[up];
+
+    t = t.replace(/\bTURKEY\b/gi,'Türkiye')
+         .replace(/\bIRAN\b/gi,'İran')
+         .replace(/\bIRAQ\b/gi,'Irak')
+         .replace(/\bSYRIA\b/gi,'Suriye')
+         .replace(/\bGREECE\b/gi,'Yunanistan')
+         .replace(/\bBORDER\b/gi,'Sınırı')
+         .replace(/\bSEA\b/gi,'Denizi');
+
+    t = t.replace(/\bNORTHWESTERN\b/gi,'Kuzeybatı')
+         .replace(/\bNORTHEASTERN\b/gi,'Kuzeydoğu')
+         .replace(/\bSOUTHWESTERN\b/gi,'Güneybatı')
+         .replace(/\bSOUTHEASTERN\b/gi,'Güneydoğu')
+         .replace(/\bWESTERN\b/gi,'Batı')
+         .replace(/\bEASTERN\b/gi,'Doğu')
+         .replace(/\bNORTHERN\b/gi,'Kuzey')
+         .replace(/\bSOUTHERN\b/gi,'Güney')
+         .replace(/\bCENTRAL\b/gi,'Orta');
+
+    return t.replace(/\s*-\s*/g,'-').replace(/\s+/g,' ').trim();
+  }
+
+  function translateEmscDom(){
+    const root = document.getElementById('emsc-list');
+    if(!root) return;
+    // Hem eski hem yeni sınıf isimlerini kapsa
+    root.querySelectorAll('.eq-loc, .eq-location, .location, .place').forEach(el=>{
+      const orig = el.textContent;
+      const tr = trEmscText(orig);
+      if(tr && tr !== orig) el.textContent = tr;
+    });
+  }
+
+  // loadEMSC tamamlandıktan sonra çeviriyi uygula
+  async function loadEMSC_TR(){
+    await loadEMSC();
+    translateEmscDom();
+  }
+
+  /* Başlangıç + otomatik yenileme */
+  loadAFAD();
+  loadEMSC_TR();
+  setTimeout(adjustAllFrames, 300);
+  setTimeout(()=>{ try{ limitLeftLists(); }catch(e){} }, 450);
+
+  setInterval(loadAFAD, 300000);
+  setInterval(loadEMSC_TR, 300000);
+
+  // Arka sekmede timer'lar yavaşlayabildiği için: sekmeye dönünce anında yenile
+  window.addEventListener('focus', () => { try { loadAFAD(); } catch(e) {} try { loadEMSC_TR(); } catch(e) {} });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      try { loadAFAD(); } catch(e) {}
+      try { loadEMSC_TR(); } catch(e) {}
+    }
+  });
+
+
+  window.addEventListener('resize', adjustAllFramesDebounced);
+  window.addEventListener('load', adjustAllFrames);
+
+})();
+
+
+  /* =========================
+     Center-top AFAD module
+     (iframe yok; liste stili sol/sağ ile aynı)
+     ========================= */
+  (function(){
+    const AFAD_OFFICIAL_URL = "https://deprem.afad.gov.tr/apiv2/event/filter";
+    const AFAD_LATEST_URL = "https://deprem.afad.gov.tr/apiv2/event/latest";
+    const API_URL_FALLBACK = "https://api.orhanaydogdu.com.tr/deprem/afad/live";
+    const REFRESH_MS = 5 * 60 * 1000;
+    const FETCH_LIMIT = 100;
+        const SHOW_COUNT = 12;
+
+    const listEl = document.getElementById('afad-center-list');
+    const mapElId = 'afad-center-map';
+
+    let map = null;
+
+    let latestMarker = null;
+    let latestRow = null;
+    let currentPopupSource = null;
+
+    function openLatestSticky(){ /* popups disabled */ }
+    window.__invalidateAfadMap = function(){ try{ if(map) map.invalidateSize(true);}catch(e){} };
+
+    let didInitialFit = false;
+    let latestIcon = null;
+    let markers = [];
+    let extraMarkers = [];
+    let lastTopKey = null;
+    let activeIdx = -1;
+
+    let inFlight = false;
+
+    function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
+
+    function parseDate(raw){
+      if(raw == null) return null;
+      if(typeof raw === 'number'){
+        const d = new Date(raw);
+        return isNaN(d.getTime()) ? null : d;
+      }
+      let s = String(raw).trim();
+      if(!s) return null;
+      // ISO?
+      let d = new Date(s);
+      if(!isNaN(d.getTime())) return d;
+
+      s = s.replace('T',' ').replace(/\//g,'-').trim();
+      // dd-mm-yyyy hh:mm:ss veya yyyy-mm-dd hh:mm:ss
+      const parts = s.split(' ');
+      const datePart = parts[0] || '';
+      const timePart = parts[1] || '00:00:00';
+      const dp = datePart.split('-').map(x=>x.trim());
+      if(dp.length === 3){
+        let y,m,day;
+        if(dp[0].length === 4){ // yyyy-mm-dd
+          y = +dp[0]; m = +dp[1]; day = +dp[2];
+        }else{ // dd-mm-yyyy
+          day = +dp[0]; m = +dp[1]; y = +dp[2];
+        }
+        const tp = timePart.split(':').map(x=>+x);
+        const hh = tp[0]||0, mm = tp[1]||0, ss = tp[2]||0;
+        d = new Date(y, m-1, day, hh, mm, ss);
+        return isNaN(d.getTime()) ? null : d;
+      }
+      return null;
+    }
+
+    function fmtTR(d){
+      if(!(d instanceof Date)) return "—";
+      const pad = (n)=>String(n).padStart(2,'0');
+      return `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function magClass(m){ return magToClass(m); }
+
+function pickLocation(x){
+      const candidates = [
+        x?.location,
+        x?.title,
+        x?.place,
+        x?.name,
+        x?.region,
+        x?.city,
+        x?.district,
+        x?.province,
+        x?.lokasyon
+      ];
+      for(const c of candidates){
+        if(typeof c === 'string' && c.trim()) return c.trim();
+        if(c && typeof c === 'object'){
+          const v = c.name || c.title || c.place || c.location;
+          if(typeof v === 'string' && v.trim()) return v.trim();
+        }
+      }
+      const gp = x?.geojson?.properties || x?.properties;
+      if(gp){
+        const v = gp.title || gp.place || gp.location || gp.name;
+        if(typeof v === 'string' && v.trim()) return v.trim();
+      }
+      return "Bilinmiyor";
+    }
+
+    function renderList(rows){
+      if(!Array.isArray(rows) || !rows.length){
+        listEl.innerHTML = `<div class="loading">Deprem verisi yok</div>`;
+        return;
+      }
+      const show = rows.slice(0, SHOW_COUNT);
+      let html = "";
+      show.forEach((r, idx)=>{
+        const mag = (r.magnitude != null) ? Number(r.magnitude) : NaN;
+        const mCls = isNaN(mag) ? "mag-low" : magClass(mag);
+        const timeStr = (r.dateObj ? fmtTR(r.dateObj) : (r.date || "—"));
+        const locRaw = pickLocation(r.raw || r);
+        const loc = (typeof locRaw === 'string' && locRaw.trim()) ? locRaw.trim().toLocaleUpperCase('tr-TR') : 'BİLİNMİYOR';
+        const depthVal = (r.depth != null) ? Number(r.depth) : NaN;
+        const depth = isNaN(depthVal) ? "—" : depthVal.toFixed(1);
+
+        
+        html += `
+          <div class="earthquake-item" data-idx="${idx}">
+            <div class="eq-grid">
+              <div class="eq-magcell">
+                <span class="eq-magnitude ${mCls}">${isNaN(mag) ? "—" : mag.toFixed(1)}</span>
+              </div>
+              <div class="eq-loc">${loc}</div>
+              <div class="eq-date">${timeStr}</div>
+              <div class="eq-depthline">Der: ${depth} km</div>
+            </div>
+          </div>
+        `;
+
+      });
+      listEl.innerHTML = html;
+
+      listEl.querySelectorAll('.earthquake-item').forEach(el=>{
+        el.addEventListener('click', ()=>{
+          const idx = Number(el.getAttribute('data-idx'));
+          setActive(idx);
+          openPopup(show[idx]);
+        });
+      });
+
+      // default active
+      setActive(0);
+      openPopup(show[0], true);
+      try{ if(typeof limitLeftListsDebounced==='function') limitLeftListsDebounced(); }catch(e){}
+    }
+
+    function setActive(idx){
+      activeIdx = idx;
+      listEl.querySelectorAll('.earthquake-item').forEach((el)=>{
+        const i = Number(el.getAttribute('data-idx'));
+        el.style.background = '#f2f2f2';
+      });
+    }
+
+    function ensureMap(){
+      if(map) return;
+
+      map = L.map(mapElId, {
+        zoomControl: true,
+        attributionControl: true,
+        zoomSnap: 0.25,
+        zoomDelta: 0.25,
+        wheelPxPerZoomLevel: 90
+      });
+      // Expose a global invalidator so splitter drags can reliably resize Leaflet
+      window.__invalidateAfadMap = function(){
+        try{ if(map) map.invalidateSize(true); }catch(e){}
+      };
+
+
+
+      // Popup yönetimi: Kullanıcı geçmiş depreme tıklayınca bilgisi görünsün;
+      // popup kapanınca (başka popup açık değilse) en son deprem popup'ı geri gelsin.
+      map.on('popupopen', (e)=>{
+        try{ currentPopupSource = e.popup && e.popup._source ? e.popup._source : null; }catch(err){}
+      });
+      map.on('popupclose', (e)=>{
+        // Kapanan popup mevcut aktif popup ise temizle
+        try{
+          const src = e.popup && e.popup._source ? e.popup._source : null;
+          if(currentPopupSource === src) currentPopupSource = null;
+        }catch(err){}
+
+        // başka popup açılırken kapanma oluyorsa hemen geri açmayalım
+        setTimeout(()=>{
+          try{
+            if(currentPopupSource) return; // kullanıcı başka popup'a bakıyor
+            if(!latestMarker) return;
+            // Şu an başka popup yoksa latest'i geri aç
+            /* latestMarker.openPopup disabled */
+            currentPopupSource = latestMarker;
+          }catch(err){}
+        }, 260);
+      });
+
+      // Türkiye ana karası kadrajı (Kıbrıs hariç; Sinop dahil)
+      const turkeyBounds = L.latLngBounds(
+        [36.0, 25.0],   // güney, batı
+        [42.35, 44.95]  // kuzey, doğu
+      );
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(map);
+
+      // NEW: sound toggle button under zoom (+/-)
+      (function(){
+        if(map.__soundCtlAdded) return;
+        const SoundCtl = L.Control.extend({
+          options: { position: 'topleft' },
+          onAdd: function(){
+            const div = L.DomUtil.create('div', 'leaflet-bar');
+            div.style.background = '#fff';
+            div.style.cursor = 'pointer';
+            div.style.padding = '0';
+            div.style.marginTop = '6px';
+            const a = L.DomUtil.create('a', '', div);
+            a.href = '#';
+            a.title = 'Ses Aç/Kapat';
+            a.style.display = 'block';
+            a.style.width = '30px';
+            a.style.height = '30px';
+            a.style.lineHeight = '30px';
+            a.style.textAlign = 'center';
+            a.style.fontSize = '16px';
+            function render(){
+              const on = window.__quakeAlert ? window.__quakeAlert.isEnabled() : true;
+              a.textContent = on ? '🔊' : '🔇';
+            }
+            L.DomEvent.on(a, 'click', (e)=>{
+              L.DomEvent.preventDefault(e);
+              L.DomEvent.stopPropagation(e);
+              if(window.__quakeAlert){
+                window.__quakeAlert.setEnabled(!window.__quakeAlert.isEnabled());
+                window.__quakeAlert.prime && window.__quakeAlert.prime();
+              }
+              render();
+            });
+            render();
+            // prevent map dragging when clicking
+            L.DomEvent.disableClickPropagation(div);
+            return div;
+          }
+        });
+        map.addControl(new SoundCtl());
+        map.__soundCtlAdded = true;
+      })();
+
+      // Son deprem için kırmızı işaretçi
+      if(!latestIcon){
+        latestIcon = L.divIcon({
+          className: 'afad-latest-marker',
+          html: '<div class="dot"></div>',
+          iconSize: [20,20],
+          iconAnchor: [10,10]
+        });
+      }
+
+      // Diğer depremler için mavi küçük işaretçi (16px)
+      if(!window.afadOldIcon){
+        window.afadOldIcon = L.divIcon({
+          className: 'afad-old-marker',
+          html: '<div class="dot"></div>',
+          iconSize: [16,16],
+          iconAnchor: [8,8]
+        });
+      }
+
+      // İlk render sonrası boyut düzelt
+      window.afadCenterInvalidate = function(){
+        if(!map) return;
+        setTimeout(()=>{
+          try{
+            map.invalidateSize();
+            if(!didInitialFit){
+              didInitialFit = true;
+              try{ map.fitBounds(turkeyBounds, { padding:[10,10], maxZoom:7 }); }catch(e){}
+            }
+          }catch(e){}
+        }, 60);
+      };
+
+      window.addEventListener('resize', ()=>window.afadCenterInvalidate());
+      window.afadCenterInvalidate();
+    }
+
+    function clearMarkers(){
+      markers.forEach(m=>{ try{ m.remove(); }catch(e){} });
+      markers = [];
+    }
+
+
+    function clearExtraMarkers(){
+      extraMarkers.forEach(m=>{ try{ m.remove(); }catch(e){} });
+      extraMarkers = [];
+    }
+
+    function addExtraMarkers(){
+      if(!map) return;
+      clearExtraMarkers();
+
+      // Kandilli rows (OrhanAydogdu)
+      const kand = (window.__kandilliRows && Array.isArray(window.__kandilliRows)) ? window.__kandilliRows : [];
+      kand.slice(0, 80).forEach((r)=>{
+        const lat = Number(r.lat ?? r.latitude);
+        const lon = Number(r.lng ?? r.longitude);
+        if(!isFinite(lat) || !isFinite(lon)) return;
+        const mag = Number(r.mag);
+        const title = (r.title || r.location || 'Kandilli').toString();
+        const depth = r.depth;
+        const date = r.date ?? r.date_time ?? r.datetime ?? '';
+        const popup = `<div style="font-weight:700; margin-bottom:6px;">${title}</div>
+          <div>Kandilli · M ${isNaN(mag)?'—':mag.toFixed(1)} · Derinlik: ${depth ?? '—'} km</div>
+          <div style="color:#555; margin-top:4px;">${date || '—'}</div>`;
+        const mk = L.marker([lat, lon]).addTo(map);
+        extraMarkers.push(mk);
+      });
+
+      // EMSC features
+      const feats = (window.__emscFeatures && Array.isArray(window.__emscFeatures)) ? window.__emscFeatures : [];
+      feats.slice(0, 80).forEach((f)=>{
+        const c = f?.geometry?.coordinates;
+        if(!c || c.length < 2) return;
+        const lon = Number(c[0]);
+        const lat = Number(c[1]);
+        if(!isFinite(lat) || !isFinite(lon)) return;
+        const mag = Number(f?.properties?.mag);
+        const place = (f?.properties?.flynn_region || f?.properties?.place || 'EMSC').toString();
+        const t = f?.properties?.time ? new Date(f.properties.time) : null;
+        const when = t && !isNaN(t.getTime()) ? t.toLocaleString('tr-TR') : '';
+        const popup = `<div style="font-weight:700; margin-bottom:6px;">${place}</div>
+          <div>EMSC · M ${isNaN(mag)?'—':mag.toFixed(1)}</div>
+          <div style="color:#555; margin-top:4px;">${when || '—'}</div>`;
+        const mk = L.marker([lat, lon]).addTo(map);
+        extraMarkers.push(mk);
+      });
+    }
+
+
+    function addMarkers(rows){
+      clearMarkers();
+      rows.slice(0, SHOW_COUNT).forEach((r, idx)=>{
+        const lat = Number(r.latitude);
+        const lon = Number(r.longitude);
+        if(!isFinite(lat) || !isFinite(lon)) return;
+
+        const mag = (r.magnitude != null) ? Number(r.magnitude) : NaN;
+        const depthVal = (r.depth != null) ? Number(r.depth) : NaN;
+        const popup = `
+          <div style="font-weight:700; margin-bottom:6px;">${pickLocation(r.raw || r) || "—"}</div>
+          <div>M ${isNaN(mag) ? "—" : mag.toFixed(1)} · Derinlik: ${isNaN(depthVal) ? "—" : depthVal.toFixed(1)} km</div>
+          <div style="color:#555; margin-top:4px;">${r.dateObj ? fmtTR(r.dateObj) : (r.date || "—")}</div>
+        `;
+        const isLatest = (idx === 0);
+        const marker = (isLatest && latestIcon)
+          ? L.marker([lat, lon], { icon: latestIcon, zIndexOffset: 1000 }).addTo(map)
+          : L.marker([lat, lon], { icon: (window.afadOldIcon || undefined) }).addTo(map);
+        // popup disabled
+
+        if(isLatest){
+          latestMarker = marker;
+          latestRow = r;
+        }
+        marker.on('click', ()=>setActive(idx));
+        markers.push(marker);
+      });
+    }
+
+    
+      // NEW: also show other lists on map
+      addExtraMarkers();
+function openPopup(row, silent){
+      if(!map || !row) return;
+      const lat = Number(row.latitude);
+      const lon = Number(row.longitude);
+      if(!isFinite(lat) || !isFinite(lon)) return;
+
+      window.afadCenterInvalidate();
+
+      const idx = activeIdx;
+      const mk = markers[idx];
+      if(mk){
+        if(!silent){
+          map.flyTo([lat, lon], clamp(map.getZoom(), 6, 10), { duration:0.6 });
+        }
+        // mk.openPopup disabled
+      }else{
+        if(!silent){
+          map.setView([lat, lon], 7);
+        }
+      }
+    }
+
+    async function fetchData(){
+      function isoNoMs(d){
+        const pad = (n)=>String(n).padStart(2,'0');
+        return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      async function fetchJson(url, timeoutMs){
+        const controller = ("AbortController" in window) ? new AbortController() : null;
+        const to = setTimeout(()=>{ try{ controller && controller.abort(); }catch(e){} }, timeoutMs);
+        try{
+          const res = await fetch(url, {
+            method:"GET",
+            cache:"no-store",
+            headers: { "cache-control": "no-cache", "pragma": "no-cache" },
+            signal: controller ? controller.signal : undefined
+          });
+          if(!res.ok) throw new Error("HTTP " + res.status);
+          return await res.json();
+        } finally {
+          clearTimeout(to);
+        }
+      }
+
+      function toArray(json){
+        if(Array.isArray(json)) return json;
+        if(Array.isArray(json?.result)) return json.result;
+        if(Array.isArray(json?.data)) return json.data;
+        if(Array.isArray(json?.events)) return json.events;
+        return [];
+      }
+
+      function toRow(x){
+        const coords = x?.geojson?.coordinates || x?.geojson?.geometry?.coordinates || x?.geometry?.coordinates || null; // [lon, lat]
+        const lonRaw = (x?.longitude ?? x?.lon ?? x?.boylam ?? (Array.isArray(coords) ? coords[0] : null));
+        const latRaw = (x?.latitude ?? x?.lat ?? x?.enlem ?? (Array.isArray(coords) ? coords[1] : null));
+
+        const lon = (lonRaw != null) ? Number(lonRaw) : null;
+        const lat = (latRaw != null) ? Number(latRaw) : null;
+
+        const dateStr = (x?.date_time ?? x?.date ?? x?.dateTime ?? x?.time ?? x?.eventDate ?? x?.event_date ?? x?.originTime ?? x?.tarih ?? x?.timestamp ?? "");
+        const dateObj = parseDate(dateStr);
+
+        const magVal =
+          (x?.magnitude != null) ? Number(x.magnitude) :
+          (x?.mag != null) ? Number(x.mag) :
+          (x?.ml != null) ? Number(x.ml) :
+          (x?.mw != null) ? Number(x.mw) :
+          null;
+
+        const depthVal =
+          (x?.depth != null) ? Number(x.depth) :
+          (x?.depth_km != null) ? Number(x.depth_km) :
+          (x?.derinlik != null) ? Number(x.derinlik) :
+          (x?.depthKm != null) ? Number(x.depthKm) :
+          null;
+
+        return {
+          id: String(x?.eventID ?? x?.eventid ?? x?.earthquake_id ?? x?.earthquakeId ?? x?.id ?? ""),
+          raw: x,
+          magnitude: isFinite(magVal) ? magVal : null,
+          depth: isFinite(depthVal) ? depthVal : null,
+          latitude: isFinite(lat) ? lat : null,
+          longitude: isFinite(lon) ? lon : null,
+          date: dateStr,
+          dateObj
+        };
+      }
+
+      function sortRows(rows){
+        rows.sort((a,b)=>{
+          const ta = a.dateObj ? a.dateObj.getTime() : 0;
+          const tb = b.dateObj ? b.dateObj.getTime() : 0;
+          return tb - ta;
+        });
+        return rows;
+      }
+
+      // 1) Önce AFAD resmi apiv2 (/event/latest) dene; (sondepremler.net de AFAD kaynağı AFAD'dır)
+      let arr = [];
+      let usedSource = "AFAD (apiv2/latest)";
+      try{
+        const qs = new URLSearchParams();
+        qs.set("limit", String(FETCH_LIMIT));   // desteklenmezse yok sayılır
+        qs.set("_", String(Date.now()));        // cache-bust
+        const url = AFAD_LATEST_URL + "?" + qs.toString();
+        const json = await fetchJson(url, 12000);
+        arr = toArray(json);
+        if(!arr.length) throw new Error("empty");
+      } catch(e1){
+        usedSource = "AFAD (apiv2/filter)";
+        try{
+          const end = new Date();
+          const start = new Date(end.getTime() - 7*24*60*60*1000); // son 7 gün
+          const qs = new URLSearchParams();
+          qs.set("start", isoNoMs(start));
+          qs.set("end", isoNoMs(end));
+          qs.set("limit", String(FETCH_LIMIT));
+          qs.set("orderby", "timedesc");
+          qs.set("_", String(Date.now())); // cache-bust
+          const url = AFAD_OFFICIAL_URL + "?" + qs.toString();
+          const json = await fetchJson(url, 12000);
+          arr = toArray(json);
+          if(!arr.length) throw new Error("empty");
+        } catch(e2){
+          usedSource = "OrhanAydogdu (AFAD fallback)";
+          const qs = new URLSearchParams();
+          qs.set("skip", "0");
+          qs.set("limit", String(FETCH_LIMIT));
+          qs.set("_", String(Date.now())); // cache-bust
+          const url = API_URL_FALLBACK + "?" + qs.toString();
+          const json = await fetchJson(url, 12000);
+          arr = toArray(json);
+        }
+      }
+
+      // debug: başlığa kaynağı yaz (istersen kaldırabilirsin)
+      try{
+        const hdr = document.querySelector('#afad-center .section-header');
+        if(hdr) hdr.textContent = 'AFAD';
+      }catch(e){}
+      const rows = arr.map(toRow).filter(r=> (r.dateObj || (r.date && String(r.date).trim())) );
+      return sortRows(rows);
+    }
+
+    async function refresh(){
+      if(inFlight) return;
+      inFlight = true;
+      try{
+        listEl.innerHTML = `<div class="loading">Yükleniyor...</div>`;
+        ensureMap();
+        const rows = await fetchData();
+        let newTop = false;
+        // NEW: detect new top quake (only after first successful load)
+        try{
+          const top = Array.isArray(rows) && rows.length ? rows[0] : null;
+          const topKey = top ? (top.id || (top.dateObj ? isoNoMs(top.dateObj) : (top.date || ''))) : null;
+          if(topKey && lastTopKey && topKey !== lastTopKey){
+            newTop = true;
+            const __alertMeta = top ? { lat: top.lat, lon: top.lon, id: top.id || topKey || null } : null;
+            window.__quakeAlert && window.__quakeAlert.trigger && window.__quakeAlert.trigger(0, __alertMeta);
+          }
+          if(topKey) lastTopKey = topKey;
+        }catch(e){}
+        renderList(rows);
+        addMarkers(rows);
+        // latest popup: kullanıcı başka deprem popup'ına bakmıyorsa veya yeni deprem geldiyse tekrar aç
+        try{
+          if(newTop || !currentPopupSource || currentPopupSource === latestMarker){
+            openLatestSticky();
+          }
+        }catch(e){}
+        window.afadCenterInvalidate();
+      }catch(err){
+        console.error(err);
+        listEl.innerHTML = `<div class="loading">AFAD verisi alınamadı</div>`;
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    // start
+    refresh();
+    setInterval(refresh, REFRESH_MS);
+    window.addEventListener("focus", ()=>refresh());
+    document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) refresh(); });
+  })();
+
+</script>
+
+
+</div>
+
+<div class="page dunya">
+
+<div id="quake-flash-w"></div>
+
+<div class="main-grid">
+  <div class="left-column">
+    <div class="section-header">Latest (M≥4.0)</div>
+    <div id="usgs-list-w" class="earthquake-list"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div class="splitter splitter-left v" title="Drag: left width"></div>
+
+  <div class="center-top"><div id="map-w"></div></div>
+
+  <div class="splitter splitter-center h" title="Drag: map height"></div>
+
+  <div class="center-bottom">
+    <div style="display:grid; grid-template-columns:1fr 1fr; width:100%; height:100%;">
+      <div style="border-right:1px solid #cfcfcf; overflow:hidden; min-width:0;">
+        <div class="section-header">Largest (7 days)</div>
+        <div id="big7-list-w" class="earthquake-list"><div class="loading">Loading…</div></div>
+      </div>
+
+      <div style="overflow:hidden; min-width:0;">
+        <div class="section-header">Asia-Pacific</div>
+        <div id="apac-list-w" class="earthquake-list"><div class="loading">Loading…</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="splitter splitter-right v" title="Drag: right width"></div>
+
+  <div class="right-column">
+    <div class="section-header">Latest Earthquakes</div>
+    <div id="emsc-right-list-w" class="earthquake-list"><div class="loading">Loading…</div></div>
+  </div>
+</div>
+
+<script>
+/* === Alert (sound + red flash) === */
+(function(){
+  if (window.__quakeAlert) return;
+  const FLASH_MS = 3000;
+  const FLASH_INTERVAL = 250;
+  const LOCAL_SOUND = 'alert.wav';
+  const REMOTE_SOUND = 'https://deprem.afad.gov.tr/assets/sounds/alert.wav';
+
+  let unlocked = false;
+  let audio = null;
+  let flashTimer = null;
+
+  function ensureAudio(){
+    if(audio) return audio;
+    audio = new Audio();
+    audio.preload = 'auto';
+    audio.src = LOCAL_SOUND;
+    audio.onerror = () => { audio.src = REMOTE_SOUND; };
+    return audio;
+  }
+
+  async function prime(){
+    try{
+      const a = ensureAudio();
+      a.muted = true;
+      await a.play();
+      a.pause();
+      a.currentTime = 0;
+      a.muted = false;
+      unlocked = true;
+    }catch(e){}
+  }
+
+  function flash(){
+    const el = document.getElementById('quake-flash-w');
+    if(!el) return;
+    if(flashTimer){ clearInterval(flashTimer); flashTimer=null; }
+    const start = Date.now();
+    let on = false;
+    flashTimer = setInterval(()=>{
+      const t = Date.now() - start;
+      if(t >= FLASH_MS){
+        el.classList.remove('on');
+        clearInterval(flashTimer);
+        flashTimer=null;
+        return;
+      }
+      on = !on;
+      el.classList.toggle('on', on);
+    }, FLASH_INTERVAL);
+  }
+
+  async function play(){
+    const a = ensureAudio();
+    try{
+      if(!unlocked) await prime();
+      a.currentTime = 0;
+      await a.play();
+    }catch(e){}
+  }
+
+  function trigger(){ flash(); play(); }
+
+  window.addEventListener('pointerdown', ()=>prime(), {once:true, passive:true});
+  window.addEventListener('keydown', ()=>prime(), {once:true});
+
+  window.__quakeAlert = { trigger };
+})();
+
+/* === Splitters === */
+(function(){
+  const rootStyle = document.documentElement.style;
+  const minW = 220, maxW = 650;
+  const minTop = 120;
+  const minBottom = 120;
+
+  const savedLeft = localStorage.getItem('panel_left_w');
+  const savedRight = localStorage.getItem('panel_right_w');
+  const savedTop = localStorage.getItem('panel_top_h');
+  if(savedLeft) rootStyle.setProperty('--left-w', savedLeft);
+  if(savedRight) rootStyle.setProperty('--right-w', savedRight);
+  if(savedTop) rootStyle.setProperty('--top-h', savedTop);
+
+  let dragMode = null;
+  let startX=0, startY=0;
+  let startLeft=0, startRight=0, startTopPx=0;
+
+  function pxToNum(px){ return parseFloat(String(px).replace('px','')) || 0; }
+  function clamp(n,min,max){ return Math.max(min, Math.min(max, n)); }
+  function getVarPx(name){
+    const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return pxToNum(v);
+  }
+
+  let __invalidateRaf=null;
+  function invalidateMapThrottled(){
+    if(__invalidateRaf) return;
+    __invalidateRaf = requestAnimationFrame(()=>{
+      __invalidateRaf=null;
+      try{ if(window.__map) window.__map.invalidateSize(true); }catch(e){}
+    });
+  }
+
+  function onMove(e){
+    if(!dragMode) return;
+
+    if(dragMode==='left'){
+      const dx = e.clientX - startX;
+      const newLeft = clamp(startLeft + dx, minW, maxW);
+      rootStyle.setProperty('--left-w', newLeft+'px');
+      localStorage.setItem('panel_left_w', newLeft+'px');
+      invalidateMapThrottled();
+      return;
+    }
+
+    if(dragMode==='right'){
+      const dx = e.clientX - startX;
+      const newRight = clamp(startRight - dx, minW, maxW);
+      rootStyle.setProperty('--right-w', newRight+'px');
+      localStorage.setItem('panel_right_w', newRight+'px');
+      invalidateMapThrottled();
+      return;
+    }
+
+    if(dragMode==='center'){
+      const dy = e.clientY - startY;
+      const splitterH = getVarPx('--hsplitter-h') || 6;
+      const totalH = window.innerHeight;
+      const maxTop = Math.max(minTop, totalH - splitterH - minBottom);
+      const newTop = clamp(startTopPx + dy, minTop, maxTop);
+      rootStyle.setProperty('--top-h', newTop+'px');
+      localStorage.setItem('panel_top_h', newTop+'px');
+      invalidateMapThrottled();
+      return;
+    }
+  }
+
+  function stopDrag(){
+    dragMode=null;
+    document.body.style.cursor='';
+    document.body.style.userSelect='';
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', stopDrag);
+    invalidateMapThrottled();
+  }
+
+  function startDrag(mode,e){
+    dragMode=mode;
+    startX=e.clientX;
+    startY=e.clientY;
+
+    startLeft=getVarPx('--left-w');
+    startRight=getVarPx('--right-w');
+
+    const topVar = getComputedStyle(document.documentElement).getPropertyValue('--top-h').trim();
+    if(topVar.endsWith('vh')){
+      const vh = parseFloat(topVar) || 60;
+      startTopPx = window.innerHeight * (vh/100);
+    }else{
+      startTopPx = getVarPx('--top-h') || Math.round(window.innerHeight*0.6);
+    }
+
+    document.body.style.cursor = (mode==='center') ? 'row-resize' : 'col-resize';
+    document.body.style.userSelect='none';
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', stopDrag);
+  }
+
+  document.querySelector('.splitter-left').addEventListener('mousedown', (e)=>startDrag('left', e));
+  document.querySelector('.splitter-right').addEventListener('mousedown', (e)=>startDrag('right', e));
+  document.querySelector('.splitter-center').addEventListener('mousedown', (e)=>startDrag('center', e));
+})();
+
+/* =========================
+   Data + rendering
+   ========================= */
+(function(){
+  const EMSC_URL = 'https://www.seismicportal.eu/fdsnws/event/1/query?limit=250&format=json&orderby=time';
+  const EMSC_APAC_URL =
+    'https://www.seismicportal.eu/fdsnws/event/1/query?limit=250&format=json&orderby=time' +
+    '&minlat=-15&maxlat=60&minlon=90&maxlon=170';
+
+  const REFRESH_MS = 3 * 60 * 1000; // 3 minutes
+
+  const USGS_SHOW = 45;
+  const MAP_SHOW = 30;
+  const RIGHT_SHOW = 140;
+  const APAC_SHOW = 60;
+  const BIG7_SHOW = 30;
+
+  const usgsEl = document.getElementById('usgs-list-w');
+  const emscRightEl = document.getElementById('emsc-right-list-w');
+  const apacEl = document.getElementById('apac-list-w');
+  const big7El = document.getElementById('big7-list-w');
+
+  let map = null;
+  let latestIcon = null;
+  let oldIcon = null;
+  let markers = [];
+  let lastEmscTopKey = null;
+
+  function magClass(m){
+    const v = Number(m);
+    if(!isFinite(v)) return "mag2";
+    if(v >= 9) return "mag10";
+    if(v >= 8) return "mag8";
+    if(v >= 7) return "mag7";
+    if(v >= 6) return "mag6";
+    if(v >= 5) return "mag5";
+    if(v >= 4) return "mag4";
+    if(v >= 3) return "mag3";
+    return "mag2";
+  }
+
+  function fmtTime(ms){
+    const d = new Date(ms);
+    if(isNaN(d.getTime())) return "—";
+    return d.toLocaleString(undefined, {
+      year:'numeric', month:'2-digit', day:'2-digit',
+      hour:'2-digit', minute:'2-digit', second:'2-digit'
+    });
+  }
+
+  function parseJsonFromText(txt){
+    const t = String(txt || '').trim();
+    if((t.startsWith('{') && t.endsWith('}')) || (t.startsWith('[') && t.endsWith(']'))){
+      return JSON.parse(t);
+    }
+    const firstBrace = t.indexOf('{');
+    const lastBrace  = t.lastIndexOf('}');
+    const firstBrack = t.indexOf('[');
+    const lastBrack  = t.lastIndexOf(']');
+    if(firstBrace >= 0 && lastBrace > firstBrace) return JSON.parse(t.slice(firstBrace, lastBrace+1));
+    if(firstBrack >= 0 && lastBrack > firstBrack) return JSON.parse(t.slice(firstBrack, lastBrack+1));
+    throw new Error('Non-JSON response');
+  }
+
+  async function fetchJsonSmart(url){
+    try{
+      const r = await fetch(url, { cache:'no-store' });
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      return await r.json();
+    }catch(e1){}
+
+    try{
+      const ao = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url);
+      const r = await fetch(ao, { cache:'no-store' });
+      if(!r.ok) throw new Error('AO HTTP '+r.status);
+      const txt = await r.text();
+      return parseJsonFromText(txt);
+    }catch(e2){}
+
+    const variants = [
+      'https://r.jina.ai/' + url,
+      'https://r.jina.ai/http://' + url.replace(/^https?:\/\//i,'')
+    ];
+    let lastErr = null;
+    for(const v of variants){
+      try{
+        const r = await fetch(v, { cache:'no-store' });
+        if(!r.ok) throw new Error('Jina HTTP '+r.status);
+        const txt = await r.text();
+        return parseJsonFromText(txt);
+      }catch(e3){ lastErr = e3; }
+    }
+    throw lastErr || new Error('Fetch failed');
+  }
+
+  function usgsQueryUrl(){
+    const end = new Date();
+    const start = new Date(end.getTime() - 24*60*60*1000);
+    // EMSC FDSNWS: last 24h, magnitude >= 4.0 (more complete than USGS for this panel)
+    return 'https://www.seismicportal.eu/fdsnws/event/1/query' +
+      '?format=json' +
+      '&orderby=time' +
+      '&limit=500' +
+      '&starttime=' + encodeURIComponent(start.toISOString()) +
+      '&endtime=' + encodeURIComponent(end.toISOString()) +
+      '&minmag=4.0';
+  }
+
+  function ensureMap(){
+    if(map) return map;
+
+    map = L.map('map-w', {
+      zoomControl:true,
+      attributionControl:true,
+      zoomSnap:0.25,
+      zoomDelta:0.25,
+      wheelPxPerZoomLevel:90
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    if(!latestIcon){
+      latestIcon = L.divIcon({
+        className:'latest-marker',
+        html:'<div class="dot"></div>',
+        iconSize:[20,20],
+        iconAnchor:[10,10]
+      });
+    }
+    if(!oldIcon){
+      oldIcon = L.divIcon({
+        className:'old-marker',
+        html:'<div class="dot"></div>',
+        iconSize:[16,16],
+        iconAnchor:[8,8]
+      });
+    }
+
+    map.setView([20, 0], 2);
+    window.__map = map;
+    return map;
+  }
+
+  function clearMarkers(){
+    markers.forEach(m=>{ try{ m.remove(); }catch(e){} });
+    markers = [];
+  }
+
+  function emscEventKey(f){
+    const p = f?.properties || {};
+    const c = f?.geometry?.coordinates || [];
+    const t = Number(p.time);
+    const lat = (c.length >= 2) ? Number(c[1]) : NaN;
+    const lon = (c.length >= 2) ? Number(c[0]) : NaN;
+    const mag = Number(p.mag);
+    return String(f?.id || p?.unid || p?.source_id || `${t}|${isFinite(lat)?lat.toFixed(3):'x'}|${isFinite(lon)?lon.toFixed(3):'y'}|${isFinite(mag)?mag.toFixed(1):'m'}`);
+  }
+
+  function updateMapFromEMSC(features){
+    const m = ensureMap();
+    clearMarkers();
+
+    if(!Array.isArray(features) || !features.length) return;
+
+    const pts = [];
+    let latestLatLng = null;
+
+    features.forEach((f, idx)=>{
+      const c = f?.geometry?.coordinates;
+      if(!c || c.length < 2) return;
+      const lon = Number(c[0]);
+      const lat = Number(c[1]);
+      if(!isFinite(lat) || !isFinite(lon)) return;
+
+      const p = f.properties || {};
+      const mag = Number(p.mag);
+      const place = String(p.flynn_region || p.place || p.region || '—');
+      const when = (p.time != null) ? fmtTime(p.time) : '—';
+      const depth = (c.length >= 3 && isFinite(Number(c[2]))) ? Number(c[2]).toFixed(1) : '—';
+
+      const popup =
+        `<div style="font-weight:800; margin-bottom:6px;">${place}</div>
+         <div>M ${isFinite(mag) ? mag.toFixed(1) : '—'} · Depth: ${depth} km</div>
+         <div style="color:#555; margin-top:4px;">${when}</div>`;
+
+      const icon = (idx === 0) ? latestIcon : oldIcon;
+      const mk = L.marker([lat, lon], { icon }).addTo(m).bindPopup(popup);
+      markers.push(mk);
+      pts.push([lat, lon]);
+      if(idx === 0) latestLatLng = [lat, lon];
+    });
+
+    if(pts.length){
+      const b = L.latLngBounds(pts);
+      try{ m.fitBounds(b, { padding:[12,12], maxZoom:6 }); }catch(e){}
+      if(latestLatLng){
+        const z = Math.max(m.getZoom(), 5);
+        try{ m.setView(latestLatLng, z, { animate:true }); }catch(e){}
+        try{ markers[0] && markers[0].openPopup(); }catch(e){}
+        // Keep latest event centered and popup fully visible (when latest quake is near edge)
+        try{ window.__worldLatestLatLng = latestLatLng; }catch(e){}
+        try{
+          const y = Math.round(m.getSize().y * 0.12);
+          // push content down a bit so popup has headroom
+          m.panBy([0, y], {animate:false});
+        }catch(e){}
+      }
+    }
+  }
+
+  function renderList(features, targetEl, maxCount, source){
+    if(!Array.isArray(features) || !features.length){
+      targetEl.innerHTML = '<div class="loading">No earthquakes found.</div>';
+      return;
+    }
+
+    const show = features.slice(0, maxCount);
+    let html = '';
+    show.forEach((eq, idx)=>{
+      let mag, place, when, depth;
+
+      if(source === 'USGS'){
+        const p = eq?.properties || {};
+        const c = eq?.geometry?.coordinates || [];
+        mag = Number(p.mag);
+        place = String(p.place || '—').toUpperCase();
+        when = fmtTime(p.time);
+        depth = (c.length >= 3 && isFinite(Number(c[2]))) ? Number(c[2]).toFixed(1) : '—';
+      }else{
+        const p = eq?.properties || {};
+        const c = eq?.geometry?.coordinates || [];
+        mag = Number(p.mag);
+        place = String(p.flynn_region || p.place || p.region || '—').toUpperCase();
+        when = (p.time != null) ? fmtTime(p.time) : '—';
+        depth = (c.length >= 3 && isFinite(Number(c[2]))) ? Number(c[2]).toFixed(1) : '—';
+      }
+
+      const cls = magClass(mag);
+
+      html += `
+        <div class="earthquake-item" ${source==='USGS' ? `data-idx="${idx}"` : ''}>
+          <div class="eq-grid">
+            <div class="eq-magcell">
+              <span class="eq-magnitude ${cls}">${isFinite(mag) ? mag.toFixed(1) : '—'}</span>
+            </div>
+            <div class="eq-loc">${place}</div>
+            <div class="eq-date">${when}</div>
+            <div class="eq-depthline">Depth: ${depth} km</div>
+          </div>
+        </div>
+      `;
+    });
+
+    targetEl.innerHTML = html || '<div class="loading">No earthquakes found.</div>';
+  }
+
+  async function loadUSGSWorld(){
+    try{
+      const url = usgsQueryUrl();
+      const data = await fetchJsonSmart(url);
+      const feats = Array.isArray(data?.features) ? data.features.slice() : [];
+      const filtered = feats.filter(f => Number(f?.properties?.mag) >= 4.0);
+      filtered.sort((a,b)=>(Number(b?.properties?.time)||0) - (Number(a?.properties?.time)||0));
+      renderList(filtered, usgsEl, USGS_SHOW, 'EMSC');
+    }catch(err){
+      console.error('EMSC M>=4 load error:', err);
+      usgsEl.innerHTML = '<div class="error">EMSC (M≥4.0) data could not be loaded.</div>';
+    }
+  }
+
+  async function loadEMSCWorldMapAndAlarm(){
+    try{
+      const data = await fetchJsonSmart(EMSC_URL);
+      const feats = Array.isArray(data?.features) ? data.features.slice() : [];
+      feats.sort((a,b)=>(Number(b?.properties?.time)||0) - (Number(a?.properties?.time)||0));
+
+      const top = feats[0];
+      const topKey = top ? emscEventKey(top) : null;
+      if(lastEmscTopKey && topKey && topKey !== lastEmscTopKey){
+        {
+        const c = (top && top.geometry && top.geometry.coordinates) ? top.geometry.coordinates : null;
+        const __alertMeta = (c && c.length>=2) ? { lat: Number(c[1]), lon: Number(c[0]), id: topKey || null } : { id: topKey || null };
+        window.__quakeAlert && window.__quakeAlert.trigger(0, __alertMeta);
+      }
+      }
+      if(topKey) lastEmscTopKey = topKey;
+
+      updateMapFromEMSC(feats.slice(0, MAP_SHOW));
+      renderList(feats, emscRightEl, RIGHT_SHOW, 'EMSC');
+
+    }catch(err){
+      console.error('EMSC load error:', err);
+      emscRightEl.innerHTML = '<div class="error">EMSC data could not be loaded.</div>';
+    }
+  }
+
+  async function loadEMSCAsiaPacific(){
+    try{
+      const data = await fetchJsonSmart(EMSC_APAC_URL);
+      const feats = Array.isArray(data?.features) ? data.features.slice() : [];
+      feats.sort((a,b)=>(Number(b?.properties?.time)||0) - (Number(a?.properties?.time)||0));
+      renderList(feats, apacEl, APAC_SHOW, 'EMSC');
+    }catch(err){
+      console.error('EMSC APAC load error:', err);
+      apacEl.innerHTML = '<div class="error">EMSC Asia-Pacific data could not be loaded.</div>';
+    }
+  }
+
+  async function loadEMSCLargest7Days(){
+    try{
+      const end = new Date();
+      const start = new Date(end.getTime() - 7*24*60*60*1000);
+
+      const url =
+        'https://www.seismicportal.eu/fdsnws/event/1/query' +
+        '?format=json' +
+        '&orderby=magnitude' +
+        '&limit=250' +
+        '&starttime=' + encodeURIComponent(start.toISOString()) +
+        '&endtime=' + encodeURIComponent(end.toISOString());
+
+      const data = await fetchJsonSmart(url);
+      const feats = Array.isArray(data?.features) ? data.features.slice() : [];
+      // ✅ fixed sort (my previous bug was using b twice)
+      feats.sort((a,b)=>(Number(b?.properties?.mag)||0) - (Number(a?.properties?.mag)||0));
+      renderList(feats, big7El, BIG7_SHOW, 'EMSC');
+
+    }catch(err){
+      console.error('EMSC Big7 load error:', err);
+      big7El.innerHTML = '<div class="error">EMSC 7-day largest list could not be loaded.</div>';
+    }
+  }
+
+
+    // Expose a helper so the page switcher can recenter the latest quake when Dünya page becomes visible
+  window.__worldRecenterLatest = function(){
+    try{
+      const m = ensureMap();
+      if(!markers || !markers.length) return;
+
+      const ll = markers[0].getLatLng();
+
+      // Use a stable zoom so the map doesn't randomly jump between "world" and "zoomed-in".
+      // You can tweak this if you want closer/farther framing.
+      const TARGET_ZOOM = 4;
+
+      m.invalidateSize(true);
+      m.setView(ll, TARGET_ZOOM, { animate:false });
+
+      // Open popup, then nudge the map so the whole popup stays inside the viewport.
+      markers[0].openPopup();
+
+      setTimeout(() => {
+        try{
+          const mapEl = m.getContainer();
+          const popupEl = mapEl.querySelector('.leaflet-popup');
+          if(!popupEl) return;
+
+          const pad = 12; // px padding from edges
+          const mr = mapEl.getBoundingClientRect();
+          const pr = popupEl.getBoundingClientRect();
+
+          let dx = 0, dy = 0;
+
+          // If popup is outside left/top, pan the map in the opposite direction so popup moves inside.
+          if(pr.left < mr.left + pad) dx = pr.left - (mr.left + pad);           // negative -> pan left to move popup right
+          if(pr.right > mr.right - pad) dx = pr.right - (mr.right - pad);      // positive -> pan right to move popup left
+
+          if(pr.top < mr.top + pad) dy = pr.top - (mr.top + pad);              // negative -> pan up to move popup down
+          if(pr.bottom > mr.bottom - pad) dy = pr.bottom - (mr.bottom - pad);  // positive -> pan down to move popup up
+
+          // Leaflet panBy: positive x/y moves the map viewport; features move opposite.
+          // Using dx/dy as defined above keeps the popup fully visible.
+          if(dx || dy) m.panBy([dx, dy], { animate:false });
+
+          // One extra invalidate after pan to keep tiles crisp.
+          m.invalidateSize(true);
+        }catch(_e){}
+      }, 0);
+
+    }catch(_e){}
+  };
+  // init
+  ensureMap();
+  loadUSGSWorld();
+  loadEMSCWorldMapAndAlarm();
+  loadEMSCAsiaPacific();
+  loadEMSCLargest7Days();
+
+  setInterval(loadUSGSWorld, REFRESH_MS);
+  setInterval(loadEMSCWorldMapAndAlarm, REFRESH_MS);
+  setInterval(loadEMSCAsiaPacific, REFRESH_MS);
+  setInterval(loadEMSCLargest7Days, REFRESH_MS);
+
+  window.addEventListener('focus', ()=>{
+    loadUSGSWorld();
+    loadEMSCWorldMapAndAlarm();
+    loadEMSCAsiaPacific();
+    loadEMSCLargest7Days();
+  });
+
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.visibilityState === 'visible'){
+      loadUSGSWorld();
+      loadEMSCWorldMapAndAlarm();
+      loadEMSCAsiaPacific();
+      loadEMSCLargest7Days();
+    }
+  });
+
+  window.addEventListener('resize', ()=>{
+    try{ window.__map && window.__map.invalidateSize(true); }catch(e){}
+  });
+})();
+</script>
+
+</div>
+
+<script>
+const DURATION_MS = [40000, 90000]; // [Türkiye, Dünya]  (varsayılanlar)
+
+(function(){
+  const pages = [document.querySelector('.page.turkiye'), document.querySelector('.page.dunya')];
+  let i = 0;
+
+  let nextTimer = null;
+  let nextDue = 0;       // epoch ms
+  let nextWait = 0;      // ms (mevcut sayfanın süresi)
+  let holdUntil = 0;     // deprem uyarısı sonrası geçişi durdur (epoch ms)
+
+  function afterShow(idx){
+    // Leaflet/iframe benzeri resize ihtiyacı olanlar için birkaç kez tetikle
+    setTimeout(()=>window.dispatchEvent(new Event('resize')), 60);
+    setTimeout(()=>window.dispatchEvent(new Event('resize')), 350);
+    setTimeout(()=>window.dispatchEvent(new Event('resize')), 900);
+
+    // Dünya sayfasına geçince son depremi merkeze al
+    if(idx===1){
+      try{
+        const el = document.getElementById('map-w');
+        if(el){
+          el.style.transform='translateZ(0)';
+          setTimeout(()=>{ el.style.transform=''; }, 50);
+        }
+      }catch(e){}
+      try{ window.__worldRecenterLatest && window.__worldRecenterLatest(); }catch(e){}
+      setTimeout(()=>{ try{ window.__worldRecenterLatest && window.__worldRecenterLatest(); }catch(e){} }, 350);
+      setTimeout(()=>{ try{ window.__worldRecenterLatest && window.__worldRecenterLatest(); }catch(e){} }, 900);
+    }
+  }
+
+  function show(idx){
+    pages.forEach((p,k)=>p && p.classList.toggle('on', k===idx));
+    afterShow(idx);
+  }
+
+  function scheduleNext(waitMs){
+    if(nextTimer){ clearTimeout(nextTimer); nextTimer = null; }
+    nextWait = waitMs;
+    nextDue = Date.now() + waitMs;
+
+    // Tek bir "tick" fonksiyonu: erteleme hold'u varsa önce onu bekle
+    const runNext = ()=>{
+      const now = Date.now();
+      if(holdUntil && now < holdUntil){
+        const remain = holdUntil - now;
+        nextWait = remain;
+        nextDue = holdUntil;
+        nextTimer = setTimeout(runNext, remain);
+        return;
+      }
+      i = (i+1) % pages.length;
+      show(i);
+      const w = DURATION_MS[i] || 30000;
+      scheduleNext(w);
+    };
+
+    nextTimer = setTimeout(runNext, waitMs);
+  }
+
+  
+  // Dışarıdan sayfa seçimi (uyarı hangi sayfadan geldiyse oraya geç)
+  function switchTo(idx, resetTimer){
+    idx = Number(idx);
+    if(!Number.isFinite(idx)) return;
+    idx = Math.max(0, Math.min(pages.length-1, idx));
+    i = idx;
+    show(i);
+    if(resetTimer){
+      const w = DURATION_MS[i] || 30000;
+      scheduleNext(w);
+    }
+  }
+
+  // Uyarı kaynağına göre sayfaya geç ve süreyi o sayfadan yeniden başlat
+  
+  // Uyarı gelince: eşzamanlı uyarıları kısa pencerede biriktir; Türkiye içindeyse Türkiye ekranı öncelikli.
+  (function(){
+    const COALESCE_MS = 120;     // eşzamanlı uyarıları çok kısa pencerede birleştir
+    const SWITCH_DELAY_MS = 10000; // uyarı sonrası geçişi ertele
+    let pending = null;          // {items:[{src, meta}]}
+    let timer = null;
+
+    function isTurkey(lat, lon){
+      const la = Number(lat), lo = Number(lon);
+      if(!isFinite(la) || !isFinite(lo)) return false;
+      return (la >= 34.0 && la <= 43.8 && lo >= 24.5 && lo <= 46.8);
+    }
+
+    function pickCandidate(items){
+      if(!items || !items.length) return null;
+      // Öncelik: magnitude'si en yüksek olan (varsa). Yoksa son gelen.
+      let best = null;
+      let bestMag = -Infinity;
+      for(const it of items){
+        const mag = it && it.meta ? Number(it.meta.mag) : NaN;
+        if(isFinite(mag) && mag > bestMag){
+          bestMag = mag;
+          best = it;
+        }
+      }
+      return best || items[items.length-1];
+    }
+
+    function decideTarget(item){
+      if(!item) return 0;
+      const meta = item.meta || {};
+      const la = Number(meta.lat), lo = Number(meta.lon);
+      if(isFinite(la) && isFinite(lo)){
+        return isTurkey(la, lo) ? 0 : 1;
+      }
+      // coords yoksa kaynağa göre
+      return (item.src===0 || item.src===1) ? item.src : 0;
+    }
+
+    function flush(){
+      timer = null;
+      if(!pending) return;
+      const items = pending.items.slice();
+      pending = null;
+
+      const cand = pickCandidate(items);
+      const target = decideTarget(cand);
+
+      // hedef sayfaya geç, süreyi o sayfadan yeniden başlat
+      try{ switchTo(target, true); }catch(e){}
+      // uyarıdan sonra hemen geçiş olmasın (arka arkaya uyarılarda +10sn eklenir)
+      try{ window.__delayPageSwitch && window.__delayPageSwitch(SWITCH_DELAY_MS); }catch(e){}
+    }
+
+    window.__onQuakeAlert = function(sourceIdx, meta){
+      try{
+        const src = (sourceIdx===0 || sourceIdx===1) ? sourceIdx : null;
+        if(src===null) return;
+
+        if(!pending){ pending = { items: [] }; }
+        pending.items.push({ src, meta });
+
+        if(timer) clearTimeout(timer);
+        timer = setTimeout(flush, COALESCE_MS);
+      }catch(e){}
+    };
+  })();
+
+
+// Dışarıdan geçişi erteleme (deprem uyarısı geldiğinde)
+  window.__delayPageSwitch = function(extraMs){
+    try{
+      const add = Math.max(0, Number(extraMs)||0);
+      if(!add) return;
+      const now = Date.now();
+      const until = now + add;
+      if(!holdUntil || until > holdUntil) holdUntil = until;
+    }catch(e){}
+  };
+
+  // İlk sayfayı göster ve zamanlamayı başlat
+  show(0);
+  scheduleNext(DURATION_MS[0] || 30000);
+})();
+</script>
+
+<script>
+/* v11: robust splitter drag for both .turkiye and .dunya without selector collisions */
+(function(){
+  function px(n){ return Number(String(n).replace('px','')) || 0; }
+
+  function getVar(rootEl, name){
+    const v = getComputedStyle(rootEl).getPropertyValue(name).trim();
+    if(!v) return 0;
+    if(v.endsWith('vh')) return window.innerHeight * (parseFloat(v)/100);
+    if(v.endsWith('vw')) return window.innerWidth * (parseFloat(v)/100);
+    return px(v);
+  }
+  function setVar(rootEl, name, valuePx){
+    rootEl.style.setProperty(name, Math.round(valuePx) + 'px');
+  }
+
+  let drag = null;
+
+  function onMove(ev){
+    if(!drag) return;
+    const {rootEl, mode, startX, startY, startLeft, startRight, startTop, startAfad} = drag;
+
+    if(mode === 'left'){
+      const dx = ev.clientX - startX;
+      const newLeft = Math.max(180, Math.min(window.innerWidth - 260, startLeft + dx));
+      setVar(rootEl, '--left-w', newLeft);
+    } else if(mode === 'right'){
+      const dx = ev.clientX - startX;
+      const newRight = Math.max(180, Math.min(window.innerWidth - 260, startRight - dx));
+      setVar(rootEl, '--right-w', newRight);
+    } else if(mode === 'center'){
+      const dy = ev.clientY - startY;
+      const newTop = Math.max(120, Math.min(window.innerHeight - 140, startTop + dy));
+      setVar(rootEl, '--top-h', newTop);
+    } else if(mode === 'afadLeft'){
+      const dy = ev.clientY - startY;
+      const newAfad = Math.max(140, Math.min(window.innerHeight - 140, startAfad + dy));
+      setVar(rootEl, '--afad-left-h', newAfad);
+    }
+
+    // let Leaflet react when visible
+    scheduleLeafletInvalidate(rootEl);
+  }
+
+  let invalTimer = null;
+  function scheduleLeafletInvalidate(rootEl){
+    if(invalTimer) return;
+    invalTimer = setTimeout(()=>{
+      invalTimer = null;
+      // try to find leaflet maps inside this root and invalidate
+      rootEl.querySelectorAll('.leaflet-container').forEach(c=>{
+        try{
+          if(c._leaflet_id && window.L){
+            const m = window.L.Map && window.L.Map.prototype ? null : null;
+          }
+        }catch(e){}
+      });
+      // best-effort: trigger window resize event for Leaflet
+      window.dispatchEvent(new Event('resize'));
+      if(window.__leafletMaps && Array.isArray(window.__leafletMaps)){
+        window.__leafletMaps.forEach(m=>{ try{ m.invalidateSize(true); }catch(e){} });
+      }
+    }, 80);
+  }
+
+  function stop(){
+    if(!drag) return;
+    drag = null;
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', stop);
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  }
+  window.addEventListener('blur', stop);
+
+  function start(mode, ev){
+    const splitter = ev.currentTarget;
+    const rootEl = splitter.closest('.turkiye, .dunya');
+    if(!rootEl) return;
+    ev.preventDefault();
+
+    drag = {
+      rootEl,
+      mode,
+      startX: ev.clientX,
+      startY: ev.clientY,
+      startLeft: getVar(rootEl, '--left-w') || 350,
+      startRight: getVar(rootEl, '--right-w') || 350,
+      startTop: getVar(rootEl, '--top-h') || window.innerHeight*0.5,
+      startAfad: getVar(rootEl, '--afad-left-h') || window.innerHeight*0.42
+    };
+
+    document.body.style.cursor = (mode === 'center' || mode === 'afadLeft') ? 'row-resize' : 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', stop);
+  }
+
+  // Attach to all splitters (both pages)
+  document.querySelectorAll('.splitter-left').forEach(el=>el.addEventListener('mousedown', e=>start('left', e)));
+  document.querySelectorAll('.splitter-right').forEach(el=>el.addEventListener('mousedown', e=>start('right', e)));
+  document.querySelectorAll('.splitter-center').forEach(el=>el.addEventListener('mousedown', e=>start('center', e)));
+  document.querySelectorAll('.splitter-left-h').forEach(el=>el.addEventListener('mousedown', e=>start('afadLeft', e)));
+})();
+</script>
+
+<script>
+/* ====================================================================
+   YENİ ALAN: TEK SÜTUN (NETLIFY BACKEND PROXY İLE KESİN ÇÖZÜM)
+   ==================================================================== */
+(function(){
+  // 1. Arayüzü Hazırla
+  const middleContainer = document.querySelector('.turkiye .center-middle');
+  if (middleContainer) {
+      middleContainer.style.display = 'flex';
+      middleContainer.style.flexDirection = 'column';
+      middleContainer.innerHTML = `
+        <div class="section-header" id="tr-big-3d-header">EN BÜYÜKLER (AFAD - SON 3 GÜN)</div>
+        <div id="tr-big-3d-list" class="earthquake-list" style="overflow-y:auto; flex:1;">
+          <div class="loading">Yükleniyor...</div>
+        </div>
+      `;
+  }
+
+  // 2. Splitter Kontrolü
+  let dragMid = false;
+  let startY = 0;
+  let startMidPx = 0;
+
+  function onMoveMid(e){
+    if(!dragMid) return;
+    const dy = e.clientY - startY;
+    const newMid = Math.max(80, Math.min(window.innerHeight - 150, startMidPx + dy));
+    document.querySelector('.turkiye').style.setProperty('--mid-h', newMid + 'px');
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  function stopMid(){
+    dragMid = false;
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    window.removeEventListener('mousemove', onMoveMid);
+    window.removeEventListener('mouseup', stopMid);
+  }
+
+  document.querySelectorAll('.splitter-center-2').forEach(el => {
+    el.addEventListener('mousedown', (e)=>{
+      dragMid = true;
+      startY = e.clientY;
+      const rootEl = document.querySelector('.turkiye');
+      const raw = getComputedStyle(rootEl).getPropertyValue('--mid-h').trim();
+      if(raw.endsWith('vh')) startMidPx = window.innerHeight * (parseFloat(raw)/100);
+      else startMidPx = parseFloat(raw) || window.innerHeight * 0.25;
+      document.body.style.cursor = 'row-resize';
+      document.body.style.userSelect = 'none';
+      window.addEventListener('mousemove', onMoveMid);
+      window.addEventListener('mouseup', stopMid);
+    });
+  });
+
+  // 3. Renk ve Tarih
+  function getMagClass(m) {
+      if (m >= 9) return 'mag10';
+      if (m >= 8) return 'mag8';
+      if (m >= 7) return 'mag7';
+      if (m >= 6) return 'mag6';
+      if (m >= 5) return 'mag5';
+      if (m >= 4) return 'mag4';
+      if (m >= 3) return 'mag3';
+      return 'mag2';
+  }
+
+  function formatEqDate(d) {
+      if (!d || isNaN(d.getTime())) return "—";
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(d.getDate())}.${pad(d.getMonth()+1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  // 4. Ekrana Çizme
+  function renderRows(rows, el, headerText) {
+      const headerEl = document.getElementById('tr-big-3d-header');
+      if(headerEl) headerEl.textContent = headerText;
+
+      if(!rows || rows.length === 0) {
+          el.innerHTML = '<div class="loading" style="padding:15px; color:#555;">Son 3 güne ait AFAD kaydı bulunamadı.</div>';
+          return;
+      }
+
+      let html = '';
+      rows.forEach(r => {
+         const cls = getMagClass(r.mag);
+         html += `
+         <div class="earthquake-item" title="${r.loc}" style="border-bottom:1px solid #d0d0d0; padding:4px 6px;">
+             <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                 <div style="display: flex; align-items: center; gap: 12px; flex: 1; overflow: hidden;">
+                     <span class="eq-magnitude ${cls}" style="font-size: 20px; font-weight:bold; line-height: 1; padding: 3px 6px; border-radius: 3px; color: #fff; min-width:35px; text-align:center;">${r.mag.toFixed(1)}</span>
+                     <span class="eq-loc" style="font-weight: 600; font-size: 13px; color: #111; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${r.loc}</span>
+                 </div>
+                 <div style="display: flex; gap: 15px; font-size: 12px; color: #555; white-space: nowrap; text-align: right; align-items: center;">
+                     <span style="font-weight:500;">${r.dateStr}</span>
+                     <span style="min-width: 75px;">Der: ${r.depth.toFixed(1)} km</span>
+                 </div>
+             </div>
+         </div>`;
+      });
+      el.innerHTML = html;
+  }
+
+  // 5. Veri Çekme (ARTIK NETLIFY SUNUCUSU ÜZERİNDEN YAPILIYOR)
+  async function fetch3DaysAfadData() {
+      const el = document.getElementById('tr-big-3d-list');
+      if(!el) return;
+
+      const end = new Date();
+      const start = new Date(end.getTime() - 3 * 24 * 60 * 60 * 1000); 
+      
+      const pad = n => String(n).padStart(2,'0');
+      const fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      
+      // DİKKAT: Artık doğrudan "https://deprem..." yazmıyoruz!
+      // Netlify'daki _redirects dosyamız bu "/afad/" isteğini yakalayıp arka planda AFAD'dan çekecek.
+      const proxyUrl = `/afad/event/filter?start=${encodeURIComponent(fmt(start))}&end=${encodeURIComponent(fmt(end))}&orderby=magnitudedesc&limit=80`;
+
+      try {
+          const res = await fetch(proxyUrl, { cache: 'no-store' });
+          
+          if (!res.ok) throw new Error("Netlify Proxy Yanıt Vermedi: " + res.status);
+          const data = await res.json();
+
+          if (!Array.isArray(data) || data.length === 0) {
+              el.innerHTML = '<div style="color:#555; padding:12px; font-size:13px; text-align:center;">Son 3 güne ait veri bulunamadı.</div>';
+              return;
+          }
+
+          let rows = data.map(r => {
+              const mag = (r.magnitude != null) ? Number(r.magnitude) : NaN;
+              const depth = (r.depth != null) ? Number(r.depth) : NaN;
+              
+              const locRaw = r.location || r.province || r.district || "BİLİNMİYOR";
+              const loc = String(locRaw).trim().toLocaleUpperCase('tr-TR');
+              
+              const dateStrRaw = String(r.date || r.date_time || r.eventDate || "");
+              let dateObj = null;
+              if (dateStrRaw) {
+                  const cleanDate = dateStrRaw.replace('T', ' ');
+                  const [d, t] = cleanDate.split(' ');
+                  if (d && t) {
+                      const dp = d.split('-');
+                      const tp = t.split(':');
+                      dateObj = new Date(dp[0], dp[1]-1, dp[2], tp[0], tp[1], (tp[2]||"0").split('.')[0]);
+                  }
+              }
+              const tms = dateObj ? dateObj.getTime() : 0;
+              
+              return { mag: isFinite(mag) ? mag : 0, depth: isFinite(depth) ? depth : 0, loc, dateStr: formatEqDate(dateObj), tms };
+          });
+
+          rows.sort((a,b) => (b.mag - a.mag) || (b.tms - a.tms));
+
+          renderRows(rows, el, "EN BÜYÜKLER (AFAD - SON 3 GÜN)");
+
+      } catch (err) {
+          console.error("AFAD Veri Çekim Hatası:", err);
+          el.innerHTML = '<div style="color:#d35400; padding:12px; font-weight:bold; font-size:13px; text-align:center;">Veri çekilemedi. Bağlantı veya Proxy hatası.</div>';
+      }
+  }
+
+  fetch3DaysAfadData();
+  setInterval(fetch3DaysAfadData, 3 * 60 * 1000);
+
+})();
+</script>
+</body>
+</html>
